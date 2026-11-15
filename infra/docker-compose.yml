@@ -1,0 +1,29 @@
+# PostgreSQL 17 + PostGIS 3.5 pour le développement local d'AquaPulse TN.
+#   cd infra
+#   copy .env.example .env      (puis mettre un mot de passe dans .env — fichier jamais versionné)
+#   docker compose up -d
+# Bases créées : aquapulse (développement) et aquapulse_test (tests automatiques, vidée à chaque lancement).
+# Le port n'est ouvert que sur cette machine (127.0.0.1).
+name: aquapulse
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aquapulse
+      POSTGRES_USER: aquapulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans infra/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aquapulse -d aquapulse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

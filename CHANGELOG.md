@@ -2,6 +2,14 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 2, étape 3 : PostgreSQL + PostGIS en local (Docker)
+- `infra/docker-compose.yml` : PostgreSQL 17 + PostGIS 3.5 (`postgis/postgis:17-3.5`), port 5433 ouvert seulement sur la machine (127.0.0.1), données dans un volume Docker. Bases `aquapulse` (développement) et `aquapulse_test` (tests), PostGIS activé dans les deux (`infra/postgres/init.sql`).
+- Mot de passe dans `infra/.env` (non versionné ; modèle : `infra/.env.example`).
+- Le backend utilise PostgreSQL si `AQUAPULSE_DATABASE_URL` est défini, sinon SQLite comme avant (`backend/.env.example` mis à jour).
+- Tests sur PostgreSQL : `cd backend` puis `.\scripts\test-postgres.ps1`. Les tests refusent toute base dont le nom ne finit pas par `_test` (ses tables sont vidées à chaque lancement).
+- Vérifié : **61/61 réussis sur SQLite et 61/61 sur PostgreSQL** (horodatages en `bigint`, coordonnées en `double precision`, révision Alembic `0001`).
+- `backend/pytest.ini` : dossier temporaire des tests dans `backend/.pytest_tmp` (règle le refus d'accès vu sur ce PC).
+
 ### 2026-11-15 — Phase 2, étape 2 : SQLAlchemy 2 + Alembic (mêmes tables)
 - `app/models.py` : les 6 tables de la v0.3 décrites avec SQLAlchemy (mêmes noms, colonnes, CHECK, index, index partiel sur le matricule). Horodatages en `BIGINT` et coordonnées en `DOUBLE PRECISION` sous PostgreSQL ; types inchangés sous SQLite.
 - `migrations/` (Alembic) : révision `0001` = schéma v0.3 à l'identique. `alembic upgrade head` depuis `backend/` ; l'URL vient de `AQUAPULSE_DATABASE_URL` (PostgreSQL) ou `AQUAPULSE_DB` (SQLite), jamais d'un fichier versionné.

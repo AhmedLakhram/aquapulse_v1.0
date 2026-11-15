@@ -7,6 +7,13 @@ from pathlib import Path
 # Environnement de test isolé, défini AVANT l'import de l'application
 _tmp = tempfile.mkdtemp()
 os.environ["AQUAPULSE_DB"] = str(Path(_tmp) / "test.db")
+# Tests sur PostgreSQL : AQUAPULSE_TEST_DATABASE_URL=postgresql+psycopg://…/aquapulse_test (voir infra/).
+# La base doit s'appeler *_test : ses tables AquaPulse sont supprimées au début de chaque lancement.
+_PG = os.environ.get("AQUAPULSE_TEST_DATABASE_URL")
+if _PG:
+    os.environ["AQUAPULSE_DATABASE_URL"] = _PG
+else:
+    os.environ.pop("AQUAPULSE_DATABASE_URL", None)
 os.environ["AQUAPULSE_SECRET"] = "test-secret"
 os.environ["AQUAPULSE_ADMIN_EMAIL"] = "admin@test.tn"
 os.environ["AQUAPULSE_ADMIN_PASSWORD"] = "Admin-pass-123"
@@ -19,6 +26,28 @@ from app import deps, main
 
 ADMIN = ("admin@test.tn", "Admin-pass-123")
 _n = itertools.count(1)
+
+
+def _reset_test_postgres(url: str) -> None:
+    from sqlalchemy import create_engine, make_url, text
+
+    from app import models
+    if not (make_url(url).database or "").endswith("_test"):
+        raise RuntimeError("AQUAPULSE_TEST_DATABASE_URL doit viser une base dont le nom finit par _test")
+    e = create_engine(url)
+    with e.begin() as c:
+        models.metadata.drop_all(c)
+        c.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    e.dispose()
+
+
+if _PG:
+    _reset_test_postgres(_PG)
+
+
+def pytest_report_header(config):
+    from app import db
+    return f"base de test : {db.display_url()}"
 
 
 @pytest.fixture()
