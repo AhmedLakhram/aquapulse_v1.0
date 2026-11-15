@@ -16,6 +16,7 @@ Ce dossier `aquapulse_v1.0` est la version en cours de transformation vers « Aq
 - Ne pas publier l'application Android sur Google Play ni l'App Store (bêta privée par la page `/mobile-app` uniquement).
 - Positions GPS des citoyens : jamais exactes dans une réponse publique (`geo.blur`, `db.row_to_public_incident`). Les agents habilités voient la position exacte.
 - Logos d'organismes (STEG, SONEDE, Tunisie Telecom, autres partenaires) : uniquement avec accord écrit ; toujours afficher « partenaires envisagés ».
+- **Confidentialité du projet** : le dépôt GitHub doit rester **privé** (participation au hackathon pas encore faite, idée susceptible d'être cédée à l'État). Ne jamais rendre le dépôt public, ni publier le code, les docs ou l'idée ailleurs (gist, forum, site public) sans accord explicite d'Ahmed.
 - Travailler phase par phase. Chaque phase doit laisser une application qui démarre et des tests qui passent.
 
 ## Lancer
