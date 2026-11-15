@@ -1,9 +1,9 @@
 """Routes de consultation publique + signalement citoyen."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from .. import db, geo, workflow
+from .. import boundaries, db, geo, workflow
 from ..deps import current_user, report_limiter
 from ..realtime import incident_event, notify
 from ..schemas import ReportIn
@@ -23,6 +23,23 @@ def health():
 @router.get("/api/governorates")
 def governorates():
     return [{"name": g, "lat": ll[0], "lng": ll[1]} for g, ll in sorted(geo.GOV.items())]
+
+
+@router.get("/api/locate")
+def locate(lat: float = Query(ge=geo.LAT_MIN, le=geo.LAT_MAX), lng: float = Query(ge=geo.LNG_MIN, le=geo.LNG_MAX)):
+    """Gouvernorat et délégation d'un point (limites geoBoundaries / OpenStreetMap)."""
+    with db.conn() as c:
+        return boundaries.locate(lat, lng, c)
+
+
+@router.get("/api/boundaries")
+def admin_boundaries(response: Response, level: int = Query(1, ge=1, le=2), gov: str | None = None):
+    """Contours GeoJSON des gouvernorats (level=1) ou des délégations (level=2, filtrables par gouvernorat),
+    avec la source et la licence (ODbL : attribution obligatoire à l'affichage)."""
+    if gov is not None and gov not in geo.GOV:
+        raise HTTPException(422, "Gouvernorat inconnu")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return boundaries.feature_collection(level, gov)
 
 
 @router.get("/api/incidents")
@@ -89,6 +106,27 @@ def confirm_incident(incident_id: int, user: dict = Depends(current_user)):
     return out
 
 
+_OPEN = "('reported','verifying','accepted','assigned','in_progress')"
+
+
+def _nearest_open_report(c, net: str, kind: str, lat: float, lng: float, now: int):
+    """Signalement citoyen ouvert le plus proche (≤ 300 m, < 6 h). PostgreSQL : index GiST de PostGIS ;
+    SQLite : rectangle puis distance exacte en Python."""
+    if c.dialect == "postgresql":
+        return c.execute(
+            f"""SELECT * FROM incidents WHERE src='citizen' AND net=? AND kind=? AND created_at>=? AND state IN {_OPEN}
+                AND ST_DWithin(geog, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                ORDER BY ST_Distance(geog, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) LIMIT 1""",
+            (net, kind, now - MERGE_WINDOW_MS, lng, lat, MERGE_RADIUS_M, lng, lat)).fetchone()
+    dlat, dlng = 0.004, 0.005
+    rows = c.execute(
+        f"""SELECT * FROM incidents WHERE src='citizen' AND net=? AND kind=? AND created_at>=? AND state IN {_OPEN}
+            AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?""",
+        (net, kind, now - MERGE_WINDOW_MS, lat - dlat, lat + dlat, lng - dlng, lng + dlng)).fetchall()
+    near = [r for r in rows if geo.haversine_m(lat, lng, r["lat"], r["lng"]) <= MERGE_RADIUS_M]
+    return min(near, key=lambda r: geo.haversine_m(lat, lng, r["lat"], r["lng"])) if near else None
+
+
 @router.post("/api/reports")
 def create_report(body: ReportIn, user: dict = Depends(current_user)):
     """Signalement citoyen : réservé aux comptes connectés."""
@@ -97,16 +135,9 @@ def create_report(body: ReportIn, user: dict = Depends(current_user)):
     net, kind = _REPORT_KIND[body.type]
     now = db.now_ms()
     with db.conn() as c:
-        # Regroupement : même réseau/type, moins de 300 m, moins de 6 h, non résolu
-        dlat, dlng = 0.004, 0.005
-        rows = c.execute(
-            """SELECT * FROM incidents WHERE src='citizen' AND net=? AND kind=? AND created_at>=?
-               AND state IN ('reported','verifying','accepted','assigned','in_progress') AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?""",
-            (net, kind, now - MERGE_WINDOW_MS, body.lat - dlat, body.lat + dlat, body.lng - dlng, body.lng + dlng),
-        ).fetchall()
-        near = [r for r in rows if geo.haversine_m(body.lat, body.lng, r["lat"], r["lng"]) <= MERGE_RADIUS_M]
-        if near:
-            inc = min(near, key=lambda r: geo.haversine_m(body.lat, body.lng, r["lat"], r["lng"]))
+        # Regroupement : même réseau/type, moins de 300 m, moins de 6 h, non clos
+        inc = _nearest_open_report(c, net, kind, body.lat, body.lng, now)
+        if inc:
             seen = c.execute("SELECT 1 FROM reporters WHERE incident_id=? AND user_id=?", (inc["id"], user["id"])).fetchone()
             if not seen:
                 _add_reporter(c, inc, user, now)
@@ -115,10 +146,11 @@ def create_report(body: ReportIn, user: dict = Depends(current_user)):
             result = {"incident": db.row_to_public_incident(row, True), "merged": True}
             event = incident_event("incident_updated", row)
         else:
+            loc = boundaries.locate(body.lat, body.lng, c)
             new_id = c.insert(
-                """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,state,description,created_at,updated_at)
-                   VALUES(?,?,'citizen',?,?,?,?,'low',1,'Non estimé',?,'reported',?,?,?)""",
-                (net, kind, geo.nearest_gov(body.lat, body.lng), "Signalement citoyen",
+                """INSERT INTO incidents(net,kind,src,gov,delegation,place,lat,lng,level,users,eta,status,state,description,created_at,updated_at)
+                   VALUES(?,?,'citizen',?,?,?,?,?,'low',1,'Non estimé',?,'reported',?,?,?)""",
+                (net, kind, loc["gov"], loc["delegation"], "Signalement citoyen",
                  body.lat, body.lng, workflow.LABELS["reported"],
                  body.description.strip() or "Aucune description.", now, now),
             )

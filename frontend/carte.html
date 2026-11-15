@@ -369,6 +369,7 @@ function openDetail(id) {
      <h3>${esc(i.kind)}</h3><small>${NET[i.net]} · ${esc(i.place)}, ${esc(i.gov)}</small></div>
    <div class="bd">
      <div class="row"><span>Nature</span><b>${SRC[i.src]}</b></div>
+     ${i.delegation ? `<div class="row"><span>Délégation</span><b translate="no">${esc(i.delegation)}</b></div>` : ""}
      <div class="row"><span>Niveau</span><b style="color:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</b></div>
      <div class="row"><span>Statut</span><b>${esc(i.status)}</b></div>
      <div class="row"><span>${i.src === "ai" ? "Fenêtre" : "Délai estimé"}</span><b>${esc(i.eta)}</b></div>

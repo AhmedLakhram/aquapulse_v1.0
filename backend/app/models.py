@@ -7,7 +7,9 @@ le suivent révision par révision :
 - 0003 : cycle de vie des incidents (incidents.state, incident_events) ;
 - 0004 : opérations (teams, interventions, comments, incidents.eta_at) ;
 - 0005 : pièces jointes (attachments) ;
-- 0006 : limiteur de débit partagé (rate_hits).
+- 0006 : limiteur de débit partagé (rate_hits) ;
+- 0007 : limites administratives (admin_areas), incidents.delegation ; sous PostgreSQL, colonnes
+  géographiques calculées (voir POSTGRES_ONLY).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -43,6 +45,7 @@ incidents = Table(
     Column("updated_at", Millis, nullable=False),
     Column("state", Text, nullable=False, server_default=text("'reported'")),    # 0003 : voir app/workflow.py
     Column("eta_at", Millis),                                                    # 0004 : date prévue de fin
+    Column("delegation", Text),                                                  # 0007 : calculée depuis la position
     CheckConstraint("net IN ('elec','water')", name="ck_incidents_net"),
     CheckConstraint("src IN ('official','confirmed','citizen','ai')", name="ck_incidents_src"),
     CheckConstraint("level IN ('low','mid','high')", name="ck_incidents_level"),
@@ -249,6 +252,29 @@ rate_hits = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_rate_hits_bucket", rate_hits.c.bucket, rate_hits.c.at)
+
+# ---------- Révision 0007 : limites administratives (geoBoundaries) ----------
+admin_areas = Table(
+    "admin_areas", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("level", Integer, nullable=False),                    # 1 : gouvernorat, 2 : délégation
+    Column("name", Text, nullable=False),
+    Column("gov", Text, nullable=False),
+    Column("iso", Text),
+    Column("shape_id", Text, nullable=False, unique=True),
+    Column("min_lng", Float, nullable=False),
+    Column("min_lat", Float, nullable=False),
+    Column("max_lng", Float, nullable=False),
+    Column("max_lat", Float, nullable=False),
+    Column("geojson", Text, nullable=False),
+    CheckConstraint("level IN (1, 2)", name="ck_admin_areas_level"),
+    sqlite_autoincrement=True,
+)
+Index("idx_admin_areas_level", admin_areas.c.level, admin_areas.c.gov)
+
+# Colonnes PostGIS calculées par PostgreSQL (GENERATED … STORED, index GiST), absentes sous SQLite.
+# Créées par la révision 0007 ; jamais écrites par l'application.
+POSTGRES_ONLY = {"incidents": {"geog"}, "admin_areas": {"geom"}}
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

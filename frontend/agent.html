@@ -277,6 +277,7 @@ function renderEditor() {
     <p class="desc">${esc(i.desc) || '—'}</p>
     <div class="row3">
       <span>Personnes distinctes : <b>${i.users}</b></span>
+      ${i.delegation ? `<span>Délégation : <b translate="no">${esc(i.delegation)}</b></span>` : ''}
       <span>Niveau : <b style="color:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</b></span>
       <span>Dernière action : <b>${esc(i.agent || '—')}</b></span>
     </div>

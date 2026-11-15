@@ -1,7 +1,7 @@
 """Espace agents STEG / SONEDE : publication, cycle de vie et historique des incidents."""
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, workflow
+from .. import boundaries, db, workflow
 from ..deps import agent_label, check_scope, current_user, require
 from ..realtime import incident_event, notify
 from ..schemas import IncidentIn, IncidentPatch, ScheduledIn, TransitionIn
@@ -61,10 +61,15 @@ def publish_incident(body: IncidentIn, user: dict = Depends(agent_only)):
     check_scope(user, body.net, body.gov)
     now = db.now_ms()
     with db.conn() as c:
+        loc = boundaries.locate(body.lat, body.lng, c)
+        if loc["exact"] and loc["gov"] != body.gov:
+            # sinon un agent pourrait publier hors de son périmètre en déclarant un autre gouvernorat
+            raise HTTPException(422, {"code": "gov_mismatch", "gov": loc["gov"],
+                                      "message": f"La position indiquée se trouve dans le gouvernorat de {loc['gov']}"})
         new_id = c.insert(
-            """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,state,description,agent,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?)""",
-            (body.net, body.kind, body.src, body.gov, body.place, body.lat, body.lng, body.level,
+            """INSERT INTO incidents(net,kind,src,gov,delegation,place,lat,lng,level,users,eta,status,state,description,agent,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?)""",
+            (body.net, body.kind, body.src, body.gov, loc["delegation"], body.place, body.lat, body.lng, body.level,
              body.eta, workflow.LABELS[body.state], body.state, body.description, agent_label(user), now, now),
         )
         workflow.record(c, new_id, user, "created", None, body.state)

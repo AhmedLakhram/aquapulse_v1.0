@@ -41,3 +41,34 @@ def blur(lat: float, lng: float, step: float = PUBLIC_GRID_DEG) -> tuple[float, 
 
 def nearest_gov(lat: float, lng: float) -> str:
     return min(GOV, key=lambda g: haversine_m(lat, lng, *GOV[g]))
+
+
+# ---------- Polygones (limites administratives, phase 3) ----------
+def _in_ring(x: float, y: float, ring) -> bool:
+    """Lancer de rayon : (x, y) = (longitude, latitude) ; ring = [[lng, lat], …]."""
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def point_in_geometry(lat: float, lng: float, geometry: dict) -> bool:
+    """Point dans un Polygon / MultiPolygon GeoJSON (trous compris)."""
+    polys = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+    for rings in polys:
+        if rings and _in_ring(lng, lat, rings[0]) and not any(_in_ring(lng, lat, h) for h in rings[1:]):
+            return True
+    return False
+
+
+def bbox(geometry: dict) -> tuple[float, float, float, float]:
+    """(lng_min, lat_min, lng_max, lat_max)"""
+    polys = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+    xs = [p[0] for rings in polys for p in rings[0]]
+    ys = [p[1] for rings in polys for p in rings[0]]
+    return min(xs), min(ys), max(xs), max(ys)

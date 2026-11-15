@@ -8,10 +8,12 @@ import os
 import re
 import secrets
 import time
+import warnings
 from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import exc as sa_exc
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError  # noqa: F401  (réexporté pour les routeurs)
 from sqlalchemy.pool import NullPool
@@ -150,7 +152,10 @@ class IncompatibleDatabase(RuntimeError):
 def _existing_columns(e: Engine) -> dict[str, set[str]]:
     insp = inspect(e)
     names = set(insp.get_table_names())
-    return {t: {c["name"] for c in insp.get_columns(t)} for t in models.metadata.tables if t in names}
+    with warnings.catch_warnings():
+        # types PostGIS (geography) inconnus de SQLAlchemy : seuls les noms de colonnes nous intéressent
+        warnings.filterwarnings("ignore", message="Did not recognize type", category=sa_exc.SAWarning)
+        return {t: {c["name"] for c in insp.get_columns(t)} for t in models.metadata.tables if t in names}
 
 
 def _assert_compatible(e: Engine) -> dict[str, set[str]]:
@@ -160,8 +165,9 @@ def _assert_compatible(e: Engine) -> dict[str, set[str]]:
     de la v0.3 et rien d'autre que des colonnes connues d'AquaPulse."""
     existing = _existing_columns(e)
     for table, actual in existing.items():
-        expected = set(models.metadata.tables[table].c.keys())
-        legacy = set(models.LEGACY_COLUMNS.get(table, expected))
+        declared = set(models.metadata.tables[table].c.keys())
+        expected = declared | models.POSTGRES_ONLY.get(table, set())      # colonnes PostGIS calculées
+        legacy = set(models.LEGACY_COLUMNS.get(table, declared))
         if not (legacy <= actual <= expected):
             raise IncompatibleDatabase(
                 f"La table « {table} » de la base {display_url()} existe déjà avec une autre structure "
@@ -203,6 +209,9 @@ def init_db() -> None:
         seed_admin(c)
         if os.environ.get("AQUAPULSE_DEMO_USERS") == "1":
             seed_demo_users(c)
+        from . import boundaries
+        if boundaries.enabled():
+            boundaries.load(c)          # limites administratives réelles, une seule fois
 
 
 def insert_user(c, email, name, password, role, status="active", matricule=None, govs="",
@@ -305,6 +314,7 @@ def row_to_incident(r) -> dict:
         "id": r["id"], "net": r["net"], "kind": r["kind"], "src": r["src"], "gov": r["gov"],
         "place": r["place"], "lat": r["lat"], "lng": r["lng"], "level": r["level"],
         "users": r["users"], "eta": r["eta"], "eta_at": r["eta_at"], "state": r["state"],
+        "delegation": r["delegation"],
         "status": LABELS.get(r["state"], r["status"]), "desc": r["description"],
         "agent": r["agent"], "prob": r["prob"], "t": r["created_at"], "updated": r["updated_at"],
     }

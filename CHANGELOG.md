@@ -2,6 +2,27 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 5 : limites administratives réelles (geoBoundaries) et PostGIS
+**Données** (`backend/app/data/boundaries/`, choix de la source : geoBoundaries)
+- **24 gouvernorats et 264 délégations** de geoBoundaries (gbOpen TUN ADM1/ADM2, géométries simplifiées), d'après **OpenStreetMap (Wambacher), licence ODbL 1.0**, état 2017. Source, licence, attribution et traitements dans `SOURCE.md` ; script reproductible `scripts/build_boundaries.py`.
+- Traitements : « El Kef » → « Le Kef » ; noms des délégations gardés tels quels (en arabe pour la plupart) ; rattachement de chaque délégation au gouvernorat qui contient le plus de ses sommets (la source ne le donne pas) ; résultat cohérent (Tunis 21, Sfax 16, Nabeul 16, Sousse 16… 264 au total).
+- Les 24 points de référence des gouvernorats de l'application tombent chacun dans le bon polygone (testé).
+
+**Base** : révision Alembic `0007`
+- Table `admin_areas` (niveau, nom, gouvernorat, rectangle englobant, GeoJSON), remplie au démarrage si vide ; colonne `incidents.delegation`.
+- **Sous PostgreSQL** : `admin_areas.geom` (`geography(MultiPolygon)`) et `incidents.geog` (`geography(Point)`) **calculées par la base** à partir du GeoJSON et de lat/lng (`GENERATED … STORED`), avec **index GiST**. Sous SQLite, le même calcul est fait en Python sur les mêmes polygones (résultats identiques, testé).
+
+**Utilisation**
+- `GET /api/locate?lat=&lng=` : gouvernorat et délégation d'un point (`ST_Covers` sous PostGIS). Hors de tout polygone (en mer) : gouvernorat le plus proche, signalé par `exact: false`.
+- `GET /api/boundaries?level=1|2&gov=` : contours GeoJSON avec la source et la licence (pour la carte de la phase 4).
+- Signalement citoyen : gouvernorat et délégation calculés à partir des **vrais contours** (avant : point de référence le plus proche). Regroupement des signalements proches par **`ST_DWithin`** sur l'index GiST sous PostgreSQL.
+- Publication par un agent : refusée si la position est dans un autre gouvernorat que celui déclaré (sinon un agent pourrait publier hors de son périmètre).
+- Les incidents existants reçoivent leur délégation, calculée depuis leur position (pas les prévisions IA).
+- Site : délégation affichée dans l'espace agent et sur la carte ; page « À propos » : attribution OpenStreetMap / geoBoundaries (obligatoire avec l'ODbL) et liste des limites mise à jour (photos et vérification d'e-mail existent maintenant).
+- Arabe : 7 nouveaux textes et 1 phrase variable.
+
+**Vérifications** : nouveau `tests/test_boundaries.py` (9 cas, dont 1 sous PostgreSQL seulement). **143/143 sur SQLite (+1 ignoré : PostGIS) et 144/144 sur PostgreSQL.** Base PostgreSQL locale (données migrées de la v0.3) passée de la révision 0001 à 0007 : mêmes nombres de lignes, 16 incidents sur 16 avec leur délégation, 288 zones.
+
 ### 2026-11-15 — Phase 3, étape 4 : temps réel authentifié et filtré, limiteur partagé
 **WebSocket `/ws`** (`app/realtime.py`)
 - Authentification par **message** `{"type":"auth","token":…}` : le jeton ne passe jamais dans l'URL (qui finit dans les journaux). Jeton invalide, expiré ou compte suspendu : la connexion reste « anonyme ». Le site renvoie le jeton toutes les 5 minutes et le renouvelle s'il a expiré.

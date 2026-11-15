@@ -740,7 +740,15 @@ text: {
 "Photos réservées aux personnes ayant signalé cet incident": "الصور مخصصة للأشخاص الذين أبلغوا عن هذا الحادث",
 "Vous ne pouvez supprimer que vos propres photos": "لا يمكنك حذف إلا صورك",
 "Photo introuvable": "الصورة غير موجودة",
-"Légende trop longue (200 caractères au maximum)": "التعليق طويل جدًا (200 حرف كحد أقصى)"
+"Légende trop longue (200 caractères au maximum)": "التعليق طويل جدًا (200 حرف كحد أقصى)",
+/* ---------- Phase 3 : limites administratives ---------- */
+"Délégation": "المعتمدية",
+"Délégation :": "المعتمدية:",
+"Pas encore de notification sur téléphone : elle viendra avec l'application Android (bêta privée).": "لا توجد بعدُ إشعارات على الهاتف: ستأتي مع تطبيق أندرويد (نسخة تجريبية خاصة).",
+"Limites des gouvernorats et des délégations :": "حدود الولايات والمعتمديات:",
+"geoBoundaries": "geoBoundaries",
+", d'après OpenStreetMap (© les contributeurs d'OpenStreetMap, licence ODbL), état 2017. Elles servent à situer les incidents ; elles ne remplacent pas un découpage officiel. Les noms des délégations sont ceux de la source (en arabe).": "، استنادًا إلى OpenStreetMap (© مساهمو OpenStreetMap، رخصة ODbL)، وضعية 2017. تُستعمل لتحديد مكان الحوادث ولا تعوّض التقسيم الرسمي. أسماء المعتمديات كما وردت في المصدر (بالعربية).",
+"Gouvernorat inconnu": "ولاية غير معروفة"
 },
 
 /* Phrases avec une partie variable */
@@ -763,7 +771,8 @@ patterns: [
   [/^L'incident est déjà « (.+) »$/, "الحادث بالفعل في حالة «$1»"],
   [/^(\d+) photos au maximum par personne pour un incident$/, "$1 صور كحد أقصى لكل شخص في حادث واحد"],
   [/^(\d+) photos au maximum par incident$/, "$1 صورة كحد أقصى لكل حادث"],
-  [/^Signalement enregistré, mais la photo n'a pas pu être envoyée : (.+)$/, "تم تسجيل البلاغ، لكن تعذّر إرسال الصورة: $1"]
+  [/^Signalement enregistré, mais la photo n'a pas pu être envoyée : (.+)$/, "تم تسجيل البلاغ، لكن تعذّر إرسال الصورة: $1"],
+  [/^La position indiquée se trouve dans le gouvernorat de (.+)$/, "الموقع المحدد يقع في ولاية $1"]
 ],
 
 /* Remplacements à l'intérieur d'une phrase composée */
