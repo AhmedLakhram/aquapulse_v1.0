@@ -2,6 +2,25 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 6 : bêta privée Android (serveur)
+Aucune publication sur Google Play ni sur l'App Store : l'APK n'est remis qu'aux testeurs acceptés (`app/routers/beta.py`).
+
+**Testeurs** : un compte demande l'accès (`POST /api/beta/request`, avec une note, par ex. le modèle de téléphone) ; l'administrateur accepte, ajoute directement par e-mail ou retire l'accès (`/api/admin/beta/testers`). Journal d'audit à chaque décision.
+
+**Versions** : l'administrateur envoie l'APK signé (`POST /api/admin/beta/releases`, corps brut, 100 Mo au maximum par défaut). Il est écrit en flux sur le disque (jamais entier en mémoire), vérifié (archive ZIP avec `AndroidManifest.xml` et `classes*.dex`), rangé dans le stockage privé et identifié par son **empreinte SHA-256**. Le `versionCode` est unique. Une version n'est visible des testeurs qu'une fois publiée (`PATCH …/releases/{id}`).
+
+**Liens signés courts** : `GET /api/beta/releases/{id}/link` donne au testeur un lien **valable 10 minutes** (`AQUAPULSE_BETA_LINK_TTL`), lié à son compte et à la version, signé HMAC-SHA256 avec une clé dérivée de `AQUAPULSE_SECRET`. Le lien s'ouvre sans connexion dans le navigateur du téléphone. Refusé si la signature, le testeur, la version ou la date sont modifiés, s'il a expiré, si le testeur a été retiré ou la version dépubliée. Chaque téléchargement est compté (adresse IP hachée).
+
+**Public** : `GET /api/beta/latest` donne seulement le numéro et l'empreinte SHA-256 de la dernière version publiée (pour la page `/mobile-app` de la phase 4), jamais le fichier.
+
+**Retours** : les testeurs envoient une note (1 à 5), un message et leur appareil (`POST /api/beta/feedback`) ; l'administrateur les lit et les classe (`/api/admin/beta/feedback`).
+
+**Base** : révision Alembic `0008` (tables `beta_testers`, `app_releases`, `app_downloads`, `app_feedback`).
+
+**Pas encore d'écran** : les pages (inscription à la bêta, `/mobile-app`, gestion des versions dans l'administration) seront faites avec le nouveau site React de la phase 4 ; aucun texte visible n'a été ajouté à cette étape.
+
+**Vérifications** : nouveau `tests/test_beta.py` (7 cas, avec une archive de test ayant la structure d'un APK). **150/150 sur SQLite (+1 ignoré : PostGIS) et 151/151 sur PostgreSQL.**
+
 ### 2026-11-15 — Phase 3, étape 5 : limites administratives réelles (geoBoundaries) et PostGIS
 **Données** (`backend/app/data/boundaries/`, choix de la source : geoBoundaries)
 - **24 gouvernorats et 264 délégations** de geoBoundaries (gbOpen TUN ADM1/ADM2, géométries simplifiées), d'après **OpenStreetMap (Wambacher), licence ODbL 1.0**, état 2017. Source, licence, attribution et traitements dans `SOURCE.md` ; script reproductible `scripts/build_boundaries.py`.

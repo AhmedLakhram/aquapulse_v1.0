@@ -9,7 +9,8 @@ le suivent révision par révision :
 - 0005 : pièces jointes (attachments) ;
 - 0006 : limiteur de débit partagé (rate_hits) ;
 - 0007 : limites administratives (admin_areas), incidents.delegation ; sous PostgreSQL, colonnes
-  géographiques calculées (voir POSTGRES_ONLY).
+  géographiques calculées (voir POSTGRES_ONLY) ;
+- 0008 : bêta privée Android (beta_testers, app_releases, app_downloads, app_feedback).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -271,6 +272,66 @@ admin_areas = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_admin_areas_level", admin_areas.c.level, admin_areas.c.gov)
+
+# ---------- Révision 0008 : bêta privée Android ----------
+beta_testers = Table(
+    "beta_testers", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True),
+    Column("status", Text, nullable=False),                       # requested | active | revoked
+    Column("note", Text, nullable=False, server_default=text("''")),
+    Column("requested_at", Millis),
+    Column("reviewed_by", Text),
+    Column("reviewed_at", Millis),
+    Column("created_at", Millis, nullable=False),
+    CheckConstraint("status IN ('requested','active','revoked')", name="ck_beta_testers_status"),
+    sqlite_autoincrement=True,
+)
+
+app_releases = Table(
+    "app_releases", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("platform", Text, nullable=False, server_default=text("'android'")),
+    Column("version_name", Text, nullable=False),
+    Column("version_code", Integer, nullable=False),
+    Column("storage_key", Text, nullable=False, unique=True),
+    Column("size", BigInteger, nullable=False),
+    Column("sha256", Text, nullable=False),                       # empreinte publiée sur /mobile-app
+    Column("notes", Text, nullable=False, server_default=text("''")),
+    Column("published", Integer, nullable=False, server_default=text("0")),
+    Column("created_by", Text, nullable=False),
+    Column("created_at", Millis, nullable=False),
+    Column("published_at", Millis),
+    CheckConstraint("platform IN ('android')", name="ck_app_releases_platform"),
+    UniqueConstraint("platform", "version_code", name="uq_app_releases_code"),
+    sqlite_autoincrement=True,
+)
+
+app_downloads = Table(
+    "app_downloads", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("release_id", Integer, ForeignKey("app_releases.id", ondelete="CASCADE"), nullable=False),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("at", Millis, nullable=False),
+    Column("ip_hash", Text),
+    sqlite_autoincrement=True,
+)
+Index("idx_app_downloads_release", app_downloads.c.release_id)
+
+app_feedback = Table(
+    "app_feedback", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("release_id", Integer, ForeignKey("app_releases.id", ondelete="SET NULL")),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("rating", Integer),
+    Column("message", Text, nullable=False),
+    Column("device", Text, nullable=False, server_default=text("''")),
+    Column("status", Text, nullable=False, server_default=text("'new'")),
+    Column("created_at", Millis, nullable=False),
+    CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="ck_app_feedback_rating"),
+    CheckConstraint("status IN ('new','read','closed')", name="ck_app_feedback_status"),
+    sqlite_autoincrement=True,
+)
 
 # Colonnes PostGIS calculées par PostgreSQL (GENERATED … STORED, index GiST), absentes sous SQLite.
 # Créées par la révision 0007 ; jamais écrites par l'application.

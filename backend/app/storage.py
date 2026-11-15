@@ -11,6 +11,7 @@ Les clés sont générées par le serveur (jamais à partir d'un nom de fichier 
 import os
 import re
 import secrets
+import shutil
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -33,8 +34,24 @@ class LocalStorage:
         tmp.write_bytes(data)
         tmp.replace(p)
 
+    def put_file(self, key: str, src: str | Path) -> None:
+        """Range un fichier déjà écrit sur disque (gros fichiers : APK), sans le charger en mémoire."""
+        p = self._path(key)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), p)              # fonctionne aussi d'un disque à l'autre
+
+    def temp_path(self) -> Path:
+        """Fichier temporaire dans le dossier du stockage (même disque : rangement instantané)."""
+        d = self.root / ".tmp"
+        d.mkdir(parents=True, exist_ok=True)
+        return d / (secrets.token_hex(16) + ".part")
+
     def get(self, key: str) -> bytes:
         return self._path(key).read_bytes()
+
+    def local_path(self, key: str) -> Path:
+        """Chemin local (envoi en flux d'un gros fichier). Un stockage distant renverra une URL signée."""
+        return self._path(key)
 
     def delete(self, key: str) -> None:
         try:
