@@ -2,6 +2,32 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 1 : cycle de vie des incidents et historique
+**États contrôlés** (`app/workflow.py`)
+- Le statut libre est remplacé par un état codé : `reported` (Signalé) → `verifying` (En vérification) → `accepted` (Accepté) → `assigned` (Assigné) → `in_progress` (En cours d'intervention) → `resolved` (Résolu), plus `rejected` (Rejeté : doublon, faux signalement). Les prévisions IA ont l'état `forecast` et ne changent jamais d'état.
+- Transitions permises par rôle : agents STEG/SONEDE dans leur réseau et leur périmètre, administrateur partout. Rouvrir un signalement rejeté : administrateur uniquement.
+- Note obligatoire : motif d'un rejet, compte rendu d'une résolution, raison d'une réouverture.
+- Nouvelle route `POST /api/incidents/{id}/transition` ; `PATCH` ne change plus que délai, niveau, source et description. Un agent qui publie un incident choisit l'état de départ (Accepté, Assigné ou En cours).
+- La liste des agents indique pour chaque incident les étapes possibles (`next`).
+
+**Historique** (table `incident_events`)
+- Chaque création, changement d'état, modification (avant / après, seulement si la valeur change) et confirmation citoyenne est enregistrée avec la date, l'auteur et la note.
+- `GET /api/incidents/{id}/history` : complet pour les agents habilités et l'administrateur ; pour le citoyen qui a signalé l'incident, seulement les changements d'état, sans l'identité des agents. Le nom des citoyens n'est jamais recopié dans l'historique (« Citoyen »).
+- Les citoyens qui ont signalé l'incident reçoivent une notification à chaque changement d'état (avec le motif ou le compte rendu à la clôture). Chaque transition est aussi au journal d'audit.
+
+**Doublons** : `POST /api/incidents/{id}/confirm` (« Moi aussi, je suis concerné » sur la carte) permet à un citoyen de confirmer un incident existant au lieu d'en créer un autre ; une seule confirmation par compte, position non envoyée. Un nouveau signalement ne fusionne plus avec un incident rejeté ou résolu.
+
+**Public** : les signalements rejetés ne sont jamais publiés, même avec `include_resolved`.
+
+**Base** : révision Alembic `0003` (colonne `incidents.state`, index, table `incident_events`). Les 8 anciens libellés de la v0.3 reçoivent leur état (« En attente de vérification » → Signalé, « En cours d'analyse » → En vérification, « Planifié » → Accepté, « Équipe en route » → Assigné…). Un libellé inconnu devient « En cours » pour un incident officiel, « Signalé » pour un signalement citoyen. **Le libellé d'origine est conservé** dans `status`, et **aucun événement d'historique n'est inventé** pour les incidents anciens (vérifié sur une copie de `aquapulse_v2.db`).
+
+**Site**
+- Espace agent : étiquette d'état colorée, boutons des seules étapes permises, champ de note, historique chronologique, filtre « Rejetés ». Le formulaire de publication propose l'état de départ.
+- Carte : bouton « Moi aussi, je suis concerné » pour les citoyens connectés.
+- Arabe : 41 nouveaux textes et 2 phrases variables dans `i18n-ar.js`. Corrigé au passage : les filtres de l'espace agent (« À traiter (2) ») ne se traduisaient pas.
+
+**Vérifications** : nouveau `tests/test_workflow.py` (11 cas) ; anciens tests adaptés à la nouvelle API. **109/109 sur SQLite et 109/109 sur PostgreSQL.** Parcours vérifié dans le navigateur en arabe (agent : vérification → acceptation, rejet sans motif refusé ; citoyen : « Moi aussi »).
+
 ### 2026-11-15 — Phase 2, étape 5 : authentification renforcée
 **Sessions**
 - Jeton d'accès : **JWT HS256 de 15 minutes** (PyJWT), signé par `AQUAPULSE_SECRET` ; algorithme `none`, autre clé, autre type de jeton et jeton expiré refusés. Rôle et statut toujours relus en base.

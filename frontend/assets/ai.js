@@ -75,7 +75,7 @@
     const f = [];
     const w = wx || {};
     const tmax = w.tmax ?? w.temp, tmin = w.tmin ?? w.temp, gust = w.gust || 0, rain = w.rain || 0, storm = (w.code || 0) >= 95;
-    const here = (incidents || []).filter(i => i.gov === gov && i.net === net && i.src !== "ai" && i.status !== "Résolu");
+    const here = (incidents || []).filter(i => i.gov === gov && i.net === net && i.src !== "ai" && (i.state ? !["resolved", "rejected"].includes(i.state) : i.status !== "Résolu"));
     const recent = here.filter(i => now - i.t <= 72 * 3600e3);
     const fresh = here.filter(i => i.src === "citizen" && now - i.t <= 6 * 3600e3);
 

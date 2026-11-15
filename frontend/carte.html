@@ -375,6 +375,8 @@ function openDetail(id) {
      ${i.prob ? `<div class="row" style="display:block"><span>Indice estimé</span><b> ${i.prob}/100</b><div class="bar"><i style="width:${i.prob}%;background:var(--ai)"></i></div></div>` : ""}
      ${i.approx ? `<div class="row"><span>Position</span><b>Approximative (≈ 500 m, vie privée)</b></div>` : ""}
      <div class="row"><span>Publié</span><b>${ago(i.t)}</b></div>
+     ${canConfirm(i) ? `<div class="row" style="display:block;border:0"><button class="btn sm" onclick="confirmInc(${i.id})">Moi aussi, je suis concerné</button>
+       <div class="hint">Confirme cet incident sans créer de doublon. Votre position n'est pas envoyée.</div></div>` : ""}
      <div class="note ${i.src === "ai" ? "ai" : ""}">${esc(i.desc)}${i.src === "ai" ? "<br><b>Prévision expérimentale : ce n'est pas un événement réel ni confirmé.</b>" : ""}${i.src === "citizen" ? "<br><i>Information non confirmée par l'organisme.</i>" : ""}</div>
      <h6>Météo · ${esc(i.gov)}</h6>${wxBlock(i.gov)}
      ${riskBlock(i.gov, i.net)}
@@ -382,6 +384,21 @@ function openDetail(id) {
   d.classList.add("show");
 }
 function closeDetail() { detail.classList.remove("show"); delete detail.dataset.id; }
+const OPEN_STATES = ["reported", "verifying", "accepted", "assigned", "in_progress"];
+function canConfirm(i) {
+  const s = AP.session();
+  return online && s && s.user && s.user.role === "citizen" && i.src !== "ai" && OPEN_STATES.includes(i.state);
+}
+async function confirmInc(id) {
+  try {
+    const r = await AP.api(`/api/incidents/${id}/confirm`, {method: "POST"});
+    toast(r.already ? "Vous aviez déjà confirmé cet incident." : "Merci : votre confirmation a été ajoutée.");
+    APData.invalidate(); await loadData(true); openDetail(id); loadAccount();
+  } catch (e) {
+    if (e.status === 401) { toast("Session expirée : reconnectez-vous."); setTimeout(() => location.href = APSite.href("/login?next=/carte"), 1200); }
+    else toast(e.status === 429 ? "Trop de signalements envoyés. Réessayez plus tard." : e.message, true);
+  }
+}
 
 /* ===== Interruptions programmées ===== */
 function renderSched() {
@@ -452,7 +469,7 @@ async function submitReport() {
   } else {
     incidents.push({id: Date.now(), net: type === "elec" ? "elec" : "water", kind: type === "elec" ? "Coupure d'électricité" : type === "leak" ? "Fuite d'eau" : "Coupure d'eau",
       src: "citizen", gov: APData.nearestGov(ll[0], ll[1]), place: "Signalement citoyen", lat: ll[0], lng: ll[1], level: "low", users: 1,
-      eta: "Non estimé", status: "En attente de vérification", desc: rDesc.value || "Aucune description.", t: Date.now()});
+      eta: "Non estimé", state: "reported", status: "Signalé", desc: rDesc.value || "Aucune description.", t: Date.now()});
     render(); closeReport(); map.flyTo(ll, 12);
     toast("Mode hors ligne : signalement affiché localement seulement (non enregistré).");
   }

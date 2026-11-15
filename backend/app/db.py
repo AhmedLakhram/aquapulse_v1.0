@@ -273,13 +273,15 @@ _SEED_SCHEDULED = [
 
 
 def seed_incidents(c) -> None:
+    from .workflow import LABELS, legacy_state
     now = now_ms()
     for (net, kind, src, gov, place, lat, lng, level, users, eta, status, desc, agent, prob, age_h) in _SEED:
         t = now - age_h * 3600_000
+        state = legacy_state(status, src)
         c.execute(
-            """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,description,agent,prob,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (net, kind, src, gov, place, lat, lng, level, users, eta, status, desc, agent, prob, t, t),
+            """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,state,description,agent,prob,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (net, kind, src, gov, place, lat, lng, level, users, eta, LABELS[state], state, desc, agent, prob, t, t),
         )
     for (net, gov, place, lat, lng, start_in_h, dur_h, why) in _SEED_SCHEDULED:
         s = now + start_in_h * 3600_000
@@ -290,10 +292,12 @@ def seed_incidents(c) -> None:
 
 
 def row_to_incident(r) -> dict:
+    from .workflow import LABELS
     return {
         "id": r["id"], "net": r["net"], "kind": r["kind"], "src": r["src"], "gov": r["gov"],
         "place": r["place"], "lat": r["lat"], "lng": r["lng"], "level": r["level"],
-        "users": r["users"], "eta": r["eta"], "status": r["status"], "desc": r["description"],
+        "users": r["users"], "eta": r["eta"], "state": r["state"],
+        "status": LABELS.get(r["state"], r["status"]), "desc": r["description"],
         "agent": r["agent"], "prob": r["prob"], "t": r["created_at"], "updated": r["updated_at"],
     }
 

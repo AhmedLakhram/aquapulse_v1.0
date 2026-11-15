@@ -120,7 +120,7 @@ class ReportIn(BaseModel):
 
 
 class IncidentPatch(BaseModel):
-    status: str | None = Field(default=None, min_length=1, max_length=80)
+    """Champs descriptifs. L'état se change par POST /api/incidents/{id}/transition."""
     eta: str | None = Field(default=None, min_length=1, max_length=120)
     level: Literal["low", "mid", "high"] | None = None
     src: Literal["confirmed", "official"] | None = None
@@ -128,7 +128,7 @@ class IncidentPatch(BaseModel):
 
     @model_validator(mode="after")
     def not_empty(self):
-        if all(v is None for v in (self.status, self.eta, self.level, self.src, self.description)):
+        if all(v is None for v in (self.eta, self.level, self.src, self.description)):
             raise ValueError("Aucune modification fournie")
         return self
 
@@ -142,7 +142,7 @@ class IncidentIn(BaseModel):
     lng: float = Field(ge=geo.LNG_MIN, le=geo.LNG_MAX)
     level: Literal["low", "mid", "high"] = "mid"
     eta: str = Field(default="Non estimé", max_length=120)
-    status: str = Field(default="En cours d'intervention", max_length=80)
+    state: Literal["accepted", "assigned", "in_progress"] = "in_progress"
     description: str = Field(default="", max_length=500)
     src: Literal["official", "confirmed"] = "official"
 
@@ -151,6 +151,11 @@ class IncidentIn(BaseModel):
         if self.gov not in geo.GOV:
             raise ValueError("Gouvernorat inconnu")
         return self
+
+
+class TransitionIn(BaseModel):
+    to: Literal["reported", "verifying", "accepted", "assigned", "in_progress", "resolved", "rejected"]
+    note: str = Field(default="", max_length=1000)
 
 
 class ScheduledIn(BaseModel):

@@ -174,7 +174,7 @@ def test_user_list_and_stats(client, admin, citizen):
 
 def test_audit_log(client, admin, steg):
     elec = first(client, "elec", "official")
-    client.patch(f"/api/incidents/{elec['id']}", json={"status": "Audit"}, headers=steg["headers"])
+    client.patch(f"/api/incidents/{elec['id']}", json={"eta": "Audit 1 h"}, headers=steg["headers"])
     log = client.get("/api/admin/audit", headers=admin).json()
     assert any(e["action"] == "incident.update" and e["username"] == steg["email"] for e in log)
     assert any(e["action"] == "agent.approve" for e in log) and any(e["action"] == "agent.register" for e in log)
@@ -189,7 +189,7 @@ def test_report_creates_unconfirmed_incident_linked_to_account(client, citizen):
     r = client.post("/api/reports", json=REPORT, headers=citizen["headers"])
     assert r.status_code == 200 and r.json()["merged"] is False
     inc = r.json()["incident"]
-    assert inc["src"] == "citizen" and inc["status"] == "En attente de vérification" and inc["users"] == 1
+    assert inc["src"] == "citizen" and inc["status"] == "Signalé" and inc["state"] == "reported" and inc["users"] == 1
     mine = client.get("/api/me/reports", headers=citizen["headers"]).json()
     assert [m["id"] for m in mine] == [inc["id"]]
 
@@ -232,16 +232,16 @@ def test_report_text_is_stored_raw_so_the_client_must_escape(client, citizen):
 def test_citizen_cannot_use_agent_routes(client, citizen):
     h = citizen["headers"]
     elec = first(client, "elec", "official")
-    assert client.patch(f"/api/incidents/{elec['id']}", json={"status": "x"}, headers=h).status_code == 403
+    assert client.patch(f"/api/incidents/{elec['id']}", json={"eta": "x"}, headers=h).status_code == 403
     assert client.get("/api/agent/incidents", headers=h).status_code == 403
-    assert client.patch(f"/api/incidents/{elec['id']}", json={"status": "x"}).status_code == 401
+    assert client.patch(f"/api/incidents/{elec['id']}", json={"eta": "x"}).status_code == 401
 
 
 def test_agent_scope_by_organisation(client, steg, sonede):
     water, elec = first(client, "water", "official"), first(client, "elec", "official")
-    assert client.patch(f"/api/incidents/{water['id']}", json={"status": "T"}, headers=steg["headers"]).status_code == 403
-    assert client.patch(f"/api/incidents/{elec['id']}", json={"status": "T"}, headers=sonede["headers"]).status_code == 403
-    r = client.patch(f"/api/incidents/{elec['id']}", json={"status": "Équipe sur place", "eta": "Dans 1 h"}, headers=steg["headers"])
+    assert client.patch(f"/api/incidents/{water['id']}", json={"eta": "T"}, headers=steg["headers"]).status_code == 403
+    assert client.patch(f"/api/incidents/{elec['id']}", json={"eta": "T"}, headers=sonede["headers"]).status_code == 403
+    r = client.patch(f"/api/incidents/{elec['id']}", json={"eta": "Dans 1 h"}, headers=steg["headers"])
     assert r.status_code == 200 and r.json()["agent"] == "STEG"
     assert {i["net"] for i in client.get("/api/agent/incidents", headers=steg["headers"]).json()} == {"elec"}
     assert {i["net"] for i in client.get("/api/agent/incidents", headers=sonede["headers"]).json()} == {"water"}
@@ -252,15 +252,15 @@ def test_agent_geographic_perimeter(client, admin):
     in_sfax = [i for i in client.get("/api/agent/incidents", headers=agent["headers"]).json()]
     assert in_sfax and all(i["gov"] == "Sfax" for i in in_sfax)
     tunis = next(i for i in incidents(client) if i["net"] == "elec" and i["gov"] == "Tunis" and i["src"] == "official")
-    assert client.patch(f"/api/incidents/{tunis['id']}", json={"status": "T"}, headers=agent["headers"]).status_code == 403
+    assert client.patch(f"/api/incidents/{tunis['id']}", json={"eta": "T"}, headers=agent["headers"]).status_code == 403
     ok = next(i for i in in_sfax if i["src"] != "ai")
-    assert client.patch(f"/api/incidents/{ok['id']}", json={"status": "Équipe en route"}, headers=agent["headers"]).status_code == 200
+    assert client.patch(f"/api/incidents/{ok['id']}", json={"eta": "Dans 2 h"}, headers=agent["headers"]).status_code == 200
 
 
 def test_agent_confirms_citizen_report_and_citizen_is_notified(client, steg):
     author, other = new_citizen(client), new_citizen(client)
     inc = client.post("/api/reports", json=dict(REPORT, lat=36.0, lng=8.5), headers=author["headers"]).json()["incident"]
-    r = client.patch(f"/api/incidents/{inc['id']}", json={"src": "confirmed", "status": "Équipe en route", "eta": "2 h"}, headers=steg["headers"])
+    r = client.patch(f"/api/incidents/{inc['id']}", json={"src": "confirmed", "eta": "2 h"}, headers=steg["headers"])
     assert r.status_code == 200 and r.json()["src"] == "confirmed"
     notifs = client.get("/api/me/notifications", headers=author["headers"]).json()
     assert len(notifs) == 1 and "confirmé" in notifs[0]["message"] and not notifs[0]["read"]
@@ -278,12 +278,15 @@ def test_patch_validation(client, steg):
     e, h = first(client, "elec", "official"), steg["headers"]
     assert client.patch(f"/api/incidents/{e['id']}", json={}, headers=h).status_code == 422
     assert client.patch(f"/api/incidents/{e['id']}", json={"src": "ai"}, headers=h).status_code == 422
-    assert client.patch("/api/incidents/999999", json={"status": "x"}, headers=h).status_code == 404
+    assert client.patch("/api/incidents/999999", json={"eta": "x"}, headers=h).status_code == 404
 
 
 def test_resolved_incident_leaves_public_list(client, sonede):
-    water = first(client, "water", "confirmed")
-    client.patch(f"/api/incidents/{water['id']}", json={"status": "Résolu"}, headers=sonede["headers"])
+    body = {"net": "water", "kind": "Fuite", "gov": "Tunis", "place": "Lafayette", "lat": 36.81, "lng": 10.18}
+    water = client.post("/api/incidents", json=body, headers=sonede["headers"]).json()
+    r = client.post(f"/api/incidents/{water['id']}/transition", json={"to": "resolved", "note": "Conduite réparée"},
+                    headers=sonede["headers"])
+    assert r.status_code == 200 and r.json()["state"] == "resolved"
     assert all(i["id"] != water["id"] for i in incidents(client))
     assert any(i["id"] == water["id"] for i in incidents(client, include_resolved="true"))
     assert any(i["id"] == water["id"] for i in client.get("/api/agent/incidents", headers=sonede["headers"]).json())

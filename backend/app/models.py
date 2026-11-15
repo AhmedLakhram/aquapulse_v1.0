@@ -3,7 +3,8 @@
 Ce fichier est la référence du schéma. Les migrations Alembic (`backend/migrations/versions/`)
 le suivent révision par révision :
 - 0001 : exactement les 6 tables de la v0.3 (mêmes noms, colonnes, contraintes, index) ;
-- 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement).
+- 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement) ;
+- 0003 : cycle de vie des incidents (incidents.state, incident_events).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -37,12 +38,14 @@ incidents = Table(
     Column("prob", Integer),
     Column("created_at", Millis, nullable=False),
     Column("updated_at", Millis, nullable=False),
+    Column("state", Text, nullable=False, server_default=text("'reported'")),    # 0003 : voir app/workflow.py
     CheckConstraint("net IN ('elec','water')", name="ck_incidents_net"),
     CheckConstraint("src IN ('official','confirmed','citizen','ai')", name="ck_incidents_src"),
     CheckConstraint("level IN ('low','mid','high')", name="ck_incidents_level"),
     sqlite_autoincrement=True,
 )
 Index("idx_inc_lookup", incidents.c.src, incidents.c.net, incidents.c.created_at)
+Index("idx_inc_state", incidents.c.state)
 
 users = Table(
     "users", metadata,
@@ -144,6 +147,25 @@ auth_tokens = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_auth_tokens_user", auth_tokens.c.user_id, auth_tokens.c.purpose)
+
+# ---------- Révision 0003 : historique des incidents ----------
+incident_events = Table(
+    "incident_events", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("incident_id", Integer, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False),
+    Column("at", Millis, nullable=False),
+    Column("actor_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("actor_role", Text),
+    Column("actor_label", Text),
+    Column("kind", Text, nullable=False),          # created | state | update | confirm
+    Column("from_state", Text),
+    Column("to_state", Text),
+    Column("changes", Text),                       # JSON {champ: [avant, après]}
+    Column("note", Text, nullable=False, server_default=text("''")),
+    CheckConstraint("kind IN ('created','state','update','confirm')", name="ck_incident_events_kind"),
+    sqlite_autoincrement=True,
+)
+Index("idx_events_incident", incident_events.c.incident_id, incident_events.c.at)
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

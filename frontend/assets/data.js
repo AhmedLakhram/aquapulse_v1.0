@@ -81,7 +81,8 @@
     for (const [g, c] of Object.entries(GOV)) { const x = (c[0] - lat) ** 2 + (c[1] - lng) ** 2; if (x < d) { d = x; best = g; } }
     return best;
   }
-  const isActive = i => i.src !== "ai" && i.status !== "Résolu";
+  // state : depuis la phase 3 ; status : données de démonstration hors ligne
+  const isActive = i => i.src !== "ai" && (i.state ? !["resolved", "rejected", "forecast"].includes(i.state) : i.status !== "Résolu");
 
   root.APData = {GOV, SRC, LEVEL, NET, H, demo, load, invalidate, nearestGov, isActive};
 })(typeof window !== "undefined" ? window : globalThis);
