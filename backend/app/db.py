@@ -296,7 +296,7 @@ def row_to_incident(r) -> dict:
     return {
         "id": r["id"], "net": r["net"], "kind": r["kind"], "src": r["src"], "gov": r["gov"],
         "place": r["place"], "lat": r["lat"], "lng": r["lng"], "level": r["level"],
-        "users": r["users"], "eta": r["eta"], "state": r["state"],
+        "users": r["users"], "eta": r["eta"], "eta_at": r["eta_at"], "state": r["state"],
         "status": LABELS.get(r["state"], r["status"]), "desc": r["description"],
         "agent": r["agent"], "prob": r["prob"], "t": r["created_at"], "updated": r["updated_at"],
     }

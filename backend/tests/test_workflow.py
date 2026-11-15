@@ -29,16 +29,20 @@ def test_full_lifecycle_with_history_and_notifications(client, steg):
     inc = _report(client, author)
     h = steg["headers"]
     assert inc["state"] == "reported"
-    for to in ("verifying", "accepted", "assigned", "in_progress"):
+    for to in ("verifying", "accepted"):
         r = _go(client, inc["id"], to, h)
         assert r.status_code == 200 and r.json()["state"] == to and r.json()["status"] == workflow.LABELS[to]
+    assert _go(client, inc["id"], "assigned", h).json()["detail"]["code"] == "intervention_required"
+    team = client.post("/api/teams", json={"name": "Équipe Ariana 1"}, headers=h).json()
+    assert client.post(f"/api/incidents/{inc['id']}/interventions", json={"team_id": team["id"]}, headers=h).status_code == 201
+    assert _go(client, inc["id"], "in_progress", h).json()["state"] == "in_progress"
     r = _go(client, inc["id"], "resolved", h, "Câble remplacé, courant rétabli")
     assert r.status_code == 200 and r.json()["state"] == "resolved" and r.json()["next"] == ["in_progress"]
 
     hist = client.get(f"/api/incidents/{inc['id']}/history", headers=h).json()
     kinds = [(e["kind"], e["from"], e["to"]) for e in hist["events"]]
     assert kinds == [("created", None, "reported"), ("state", "reported", "verifying"),
-                     ("state", "verifying", "accepted"), ("state", "accepted", "assigned"),
+                     ("state", "verifying", "accepted"), ("update", None, None), ("state", "accepted", "assigned"),
                      ("state", "assigned", "in_progress"), ("state", "in_progress", "resolved")]
     assert hist["events"][-1]["note"] == "Câble remplacé, courant rétabli"
     assert hist["events"][1]["actor"].startswith("STEG") and hist["events"][0]["actor"] == "Citoyen"
@@ -94,7 +98,9 @@ def test_transition_rights(client, steg, sonede, citizen):
 
 def test_publish_initial_state_is_restricted(client, steg):
     body = {"net": "elec", "kind": "Coupure", "gov": "Tunis", "place": "Bardo", "lat": 36.80, "lng": 10.13}
-    assert client.post("/api/incidents", json=dict(body, state="assigned"), headers=steg["headers"]).json()["state"] == "assigned"
+    assert client.post("/api/incidents", json=dict(body, state="accepted"), headers=steg["headers"]).json()["state"] == "accepted"
+    # « Assigné » passe par la création d'une intervention
+    assert client.post("/api/incidents", json=dict(body, state="assigned"), headers=steg["headers"]).status_code == 422
     assert client.post("/api/incidents", json=dict(body, state="resolved"), headers=steg["headers"]).status_code == 422
     assert client.post("/api/incidents", json=dict(body, status="Libre"), headers=steg["headers"]).status_code == 201
     # l'état ne se change plus par PATCH

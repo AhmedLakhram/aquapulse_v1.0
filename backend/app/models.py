@@ -4,14 +4,15 @@ Ce fichier est la référence du schéma. Les migrations Alembic (`backend/migra
 le suivent révision par révision :
 - 0001 : exactement les 6 tables de la v0.3 (mêmes noms, colonnes, contraintes, index) ;
 - 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement) ;
-- 0003 : cycle de vie des incidents (incidents.state, incident_events).
+- 0003 : cycle de vie des incidents (incidents.state, incident_events) ;
+- 0004 : opérations (teams, interventions, comments, incidents.eta_at).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
 - latitude / longitude → DOUBLE PRECISION sous PostgreSQL, REAL sous SQLite (identique à la v0.3).
 """
 from sqlalchemy import (REAL, BigInteger, CheckConstraint, Column, Float, ForeignKey, Index, Integer,
-                        MetaData, Table, Text, text)
+                        MetaData, Table, Text, UniqueConstraint, text)
 
 metadata = MetaData()
 
@@ -39,6 +40,7 @@ incidents = Table(
     Column("created_at", Millis, nullable=False),
     Column("updated_at", Millis, nullable=False),
     Column("state", Text, nullable=False, server_default=text("'reported'")),    # 0003 : voir app/workflow.py
+    Column("eta_at", Millis),                                                    # 0004 : date prévue de fin
     CheckConstraint("net IN ('elec','water')", name="ck_incidents_net"),
     CheckConstraint("src IN ('official','confirmed','citizen','ai')", name="ck_incidents_src"),
     CheckConstraint("level IN ('low','mid','high')", name="ck_incidents_level"),
@@ -166,6 +168,54 @@ incident_events = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_events_incident", incident_events.c.incident_id, incident_events.c.at)
+
+# ---------- Révision 0004 : équipes, interventions, commentaires ----------
+teams = Table(
+    "teams", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("org", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("gov", Text),
+    Column("active", Integer, nullable=False, server_default=text("1")),
+    Column("created_at", Millis, nullable=False),
+    CheckConstraint("org IN ('steg','sonede')", name="ck_teams_org"),
+    UniqueConstraint("org", "name", name="uq_teams_org_name"),
+    sqlite_autoincrement=True,
+)
+
+interventions = Table(
+    "interventions", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("incident_id", Integer, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False),
+    Column("team_id", Integer, ForeignKey("teams.id", ondelete="SET NULL")),
+    Column("lead_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),      # agent responsable
+    Column("status", Text, nullable=False, server_default=text("'planned'")),
+    Column("description", Text, nullable=False, server_default=text("''")),
+    Column("eta_at", Millis),
+    Column("started_at", Millis),
+    Column("ended_at", Millis),
+    Column("report", Text),                                                      # compte rendu de résolution
+    Column("created_by", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("created_at", Millis, nullable=False),
+    Column("updated_at", Millis, nullable=False),
+    CheckConstraint("status IN ('planned','in_progress','done','cancelled')", name="ck_interventions_status"),
+    sqlite_autoincrement=True,
+)
+Index("idx_interventions_incident", interventions.c.incident_id)
+
+comments = Table(
+    "comments", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("incident_id", Integer, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False),
+    Column("author_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("author_role", Text, nullable=False),
+    Column("author_label", Text, nullable=False),
+    Column("body", Text, nullable=False),
+    Column("internal", Integer, nullable=False, server_default=text("1")),        # 1 : agents seulement
+    Column("created_at", Millis, nullable=False),
+    sqlite_autoincrement=True,
+)
+Index("idx_comments_incident", comments.c.incident_id, comments.c.created_at)
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

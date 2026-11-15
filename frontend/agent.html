@@ -38,6 +38,14 @@
 .hist li::before{content:"";position:absolute;inset-inline-start:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:#9fb3c8}
 .hist time{color:var(--muted);font-size:12px;display:block}
 .hist q{display:block;color:#33475b;font-style:italic;margin-top:2px}
+.ops{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.ops h4{font-size:14px;color:var(--navy);margin-bottom:8px}
+.ops dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13px;margin:0 0 8px}
+.ops dt{color:var(--muted)}.ops dd{margin:0;font-weight:600}
+.ops .past{font-size:12.5px;color:var(--muted);margin-top:6px}
+.cmt{font-size:13px;padding:8px 10px;border-radius:8px;background:#f2f6fa;margin-bottom:6px}
+.cmt.pub{background:#e7f6ef}.cmt small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:2px}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0 8px}
 .pin{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:1000px){.cols{grid-template-columns:1fr}.listbox{max-height:340px}}
 </style>
@@ -83,7 +91,7 @@
             <div class="field"><label>Gouvernorat</label><select id="pGov"></select></div>
             <div class="field"><label>Lieu</label><input id="pPlace" type="text" maxlength="80" placeholder="Quartier, rue, poste…"></div>
             <div class="field"><label>Niveau</label><select id="pLevel"><option value="low">Faible</option><option value="mid" selected>Modéré</option><option value="high">Élevé</option></select></div>
-            <div class="field"><label>Statut</label><select id="pState"><option value="in_progress">En cours d'intervention</option><option value="assigned">Assigné</option><option value="accepted">Accepté</option></select></div>
+            <div class="field"><label>Statut</label><select id="pState"><option value="in_progress">En cours d'intervention</option><option value="accepted">Accepté</option></select></div>
             <div class="field" style="grid-column:1/-1"><label>Délai estimé</label><input id="pEta" type="text" maxlength="120" placeholder="ex. Rétablissement vers 18:30"></div>
             <div class="field" style="grid-column:1/-1"><label>Description</label><textarea id="pDesc" maxlength="500"></textarea></div>
             <div class="field"><label>Latitude</label><input id="pLat" type="number" step="any"></div>
@@ -278,8 +286,93 @@ function renderEditor() {
       <div class="acts">${i.next.map(to => `<button class="btn ${to === 'rejected' ? 'danger' : to === 'resolved' ? '' : 'sec'}" onclick="go('${to}')">${esc(GO(i.state, to))}</button>`).join('')}</div>
     </div>` : ''}
     <p class="hint" style="margin-top:10px">Les citoyens qui ont signalé cet incident sont prévenus des changements de statut, de confirmation et de délai.</p>`}
+    ${i.src !== 'ai' ? '<div class="ops" id="ops"></div><div class="ops" id="cmts"></div>' : ''}
     <div class="hist" id="hist"></div>`;
   loadHistory(i.id);
+  if (i.src !== 'ai') { loadOps(i); loadComments(i.id); }
+}
+
+/* ---------- Intervention, équipes ---------- */
+let TEAMS = [], MATES = [];
+const IVST = {planned: 'Prévue', in_progress: 'En cours', done: 'Terminée', cancelled: 'Annulée'};
+const dt = t => t ? new Date(t).toLocaleString(document.documentElement.lang === 'ar' ? 'ar-TN' : 'fr-FR', {dateStyle: 'short', timeStyle: 'short'}) : '—';
+const toLocalInput = t => { if (!t) return ''; const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+async function loadOps(i) {
+  let ivs;
+  try {
+    [ivs, TEAMS, MATES] = await Promise.all([
+      AP.api(`/api/incidents/${i.id}/interventions`), AP.api('/api/teams'), AP.api('/api/agent/colleagues?net=' + i.net)]);
+  } catch (e) { return; }
+  if (SEL !== i.id || !$('ops')) return;
+  const org = i.net === 'elec' ? 'steg' : 'sonede';
+  TEAMS = TEAMS.filter(t => t.org === org);
+  const open = ivs.find(v => v.status === 'planned' || v.status === 'in_progress');
+  const past = ivs.filter(v => v !== open);
+  const canCreate = !open && ['accepted', 'assigned', 'in_progress'].includes(i.state);
+  const form = v => `
+    <div class="grid2">
+      <div class="field"><label for="ivTeam">Équipe</label><select id="ivTeam">${TEAMS.length ? TEAMS.map(t => `<option translate="no" value="${t.id}" ${v && v.team_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('') : '<option value="">Aucune équipe : créez-en une</option>'}</select></div>
+      <div class="field"><label for="ivLead">Agent responsable</label><select id="ivLead"><option value="">—</option>${MATES.map(m => `<option translate="no" value="${m.id}" ${(v ? v.lead_id === m.id : m.id === ME.id) ? 'selected' : ''}>${esc(m.name + (m.matricule ? ' · ' + m.matricule : ''))}</option>`).join('')}</select></div>
+      <div class="field"><label for="ivEta">Fin prévue</label><input id="ivEta" type="datetime-local" value="${toLocalInput(v && v.eta_at)}"></div>
+      <div class="field"><label for="ivNewTeam">Nouvelle équipe</label><div style="display:flex;gap:6px"><input id="ivNewTeam" type="text" maxlength="80" placeholder="Nom de l'équipe"><button class="btn sec" type="button" onclick="addTeam()">Ajouter</button></div></div>
+      <div class="field" style="grid-column:1/-1"><label for="ivDesc">Travaux prévus</label><textarea id="ivDesc" maxlength="1000">${esc(v ? v.description : '')}</textarea></div>
+    </div>`;
+  let html = '<h4>Intervention</h4>';
+  if (open) {
+    html += `<dl><dt>Statut</dt><dd>${IVST[open.status]}</dd><dt>Équipe</dt><dd translate="no">${esc(open.team || '—')}</dd>
+      <dt>Responsable</dt><dd translate="no">${esc(open.lead || '—')}</dd><dt>Fin prévue</dt><dd translate="no">${dt(open.eta_at)}</dd>
+      ${open.started_at ? `<dt>Début</dt><dd translate="no">${dt(open.started_at)}</dd>` : ''}</dl>
+      ${form(open)}<div class="acts"><button class="btn" onclick="saveIv(${open.id})">Mettre à jour l'intervention</button></div>`;
+  } else if (canCreate) {
+    html += `<p class="hint">${i.state === 'accepted' ? 'Créer l\'intervention fait passer l\'incident à « Assigné ».' : 'Aucune intervention ouverte.'}</p>
+      ${form(null)}<div class="acts"><button class="btn" onclick="createIv(${i.id})">Créer l'intervention</button></div>`;
+  } else {
+    html += `<p class="hint">${['reported', 'verifying'].includes(i.state) ? 'Acceptez d\'abord l\'incident pour planifier une intervention.' : 'Aucune intervention ouverte.'}</p>`;
+  }
+  if (past.length) html += past.map(v => `<div class="past"><span>${IVST[v.status]}</span> · <span translate="no">${dt(v.ended_at || v.updated_at)}</span> · <span translate="no">${esc(v.team || '—')}</span>${v.report ? ` — <q translate="no">${esc(v.report)}</q>` : ''}</div>`).join('');
+  $('ops').innerHTML = html;
+}
+function ivBody() {
+  const eta = $('ivEta').value ? new Date($('ivEta').value).getTime() : null;
+  return {team_id: +$('ivTeam').value || null, lead_id: +$('ivLead').value || null, description: $('ivDesc').value.trim(), eta_at: eta};
+}
+async function createIv(id) {
+  const body = ivBody();
+  if (!body.team_id) return toast('Choisissez ou créez une équipe.', true);
+  try { await AP.api(`/api/incidents/${id}/interventions`, {method: 'POST', body}); toast('Intervention créée.'); await load(); renderEditor(); }
+  catch (e) { toast(e.message, true); }
+}
+async function saveIv(ivId) {
+  const body = ivBody();
+  if (!body.team_id) return toast('Choisissez ou créez une équipe.', true);
+  try { await AP.api(`/api/interventions/${ivId}`, {method: 'PATCH', body}); toast('Intervention mise à jour.'); await load(); renderEditor(); }
+  catch (e) { toast(e.message, true); }
+}
+async function addTeam() {
+  const i = ALL.find(x => x.id === SEL); const name = $('ivNewTeam').value.trim();
+  if (!i || name.length < 2) return toast("Indiquez le nom de l'équipe.", true);
+  const body = {name, gov: i.gov};
+  if (ME.role === 'admin') body.org = i.net === 'elec' ? 'steg' : 'sonede';
+  try { await AP.api('/api/teams', {method: 'POST', body}); toast('Équipe ajoutée.'); loadOps(i); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* ---------- Commentaires ---------- */
+async function loadComments(id) {
+  let list;
+  try { list = await AP.api(`/api/incidents/${id}/comments`); } catch (e) { return; }
+  if (SEL !== id || !$('cmts')) return;
+  $('cmts').innerHTML = `<h4>Commentaires</h4>
+    ${list.length ? list.map(c => `<div class="cmt ${c.internal ? '' : 'pub'}"><small><span translate="no">${dt(c.created_at)} · ${esc(c.author)}</span> · <span>${c.internal ? 'Interne' : 'Visible des citoyens concernés'}</span></small><span translate="no">${esc(c.body)}</span></div>`).join('') : '<p class="hint">Aucun commentaire.</p>'}
+    <div class="field"><label for="cBody">Nouveau commentaire</label><textarea id="cBody" maxlength="1000"></textarea></div>
+    <label class="chk"><input type="checkbox" id="cPub"> <span>Visible par les citoyens qui ont signalé l'incident</span></label>
+    <div class="acts"><button class="btn sec" onclick="addComment(${id})">Publier le commentaire</button></div>`;
+}
+async function addComment(id) {
+  const body = $('cBody').value.trim();
+  if (!body) return toast('Écrivez un commentaire.', true);
+  try { await AP.api(`/api/incidents/${id}/comments`, {method: 'POST', body: {body, internal: !$('cPub').checked}}); loadComments(id); }
+  catch (e) { toast(e.message, true); }
 }
 async function go(to) {
   const i = ALL.find(x => x.id === SEL); if (!i) return;
@@ -290,7 +383,8 @@ async function go(to) {
   } catch (e) { toast(e.message, true); }
 }
 const EVT = {created: 'Création', state: 'Changement de statut', update: 'Modification', confirm: 'Confirmé par un citoyen'};
-const FIELD = {eta: 'délai', level: 'niveau', src: 'source', description: 'description'};
+const FIELD = {eta: 'délai', level: 'niveau', src: 'source', description: 'description', intervention: 'intervention créée',
+  team: 'équipe', lead: 'responsable', eta_at: 'fin prévue'};
 async function loadHistory(id) {
   let h;
   try { h = await AP.api(`/api/incidents/${id}/history`); } catch (e) { return; }

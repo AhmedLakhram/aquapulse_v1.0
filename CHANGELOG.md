@@ -2,6 +2,31 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 2 : équipes, interventions, commentaires
+**Équipes** (`/api/teams`) : chaque équipe appartient à un organisme (STEG ou SONEDE), éventuellement à un gouvernorat. Les agents créent et désactivent les équipes de leur organisme (dans leur périmètre) ; l'administrateur choisit l'organisme. Nom unique par organisme, sans tenir compte des majuscules ni des accents. `GET /api/agent/colleagues` liste les agents actifs du même organisme (sans leur e-mail), pour choisir le responsable.
+
+**Interventions** (`/api/incidents/{id}/interventions`, `PATCH /api/interventions/{id}`)
+- Équipe, agent responsable, travaux prévus, **date prévue de fin (vraie date)**, début et fin réels, compte rendu. Une seule intervention ouverte par incident ; l'équipe et le responsable doivent être du bon organisme.
+- Liée au cycle de vie : créer l'intervention d'un incident « Accepté » le passe à **« Assigné »** (impossible d'assigner sans intervention) ; « En cours » note l'heure de début ; « Résolu » clôt l'intervention avec le **compte rendu** (la note obligatoire) ; revenir à « Accepté » ou rejeter l'annule ; revenir de « En cours » à « Assigné » la remet en « Prévue ».
+- Un agent ne publie plus directement un incident « Assigné » (choix : Accepté ou En cours).
+- Chaque création et modification va dans l'historique (équipe et responsable par leur nom, avant / après) et au journal d'audit. Les citoyens concernés sont prévenus de l'assignation et de la date de fin prévue.
+- Nouvelle colonne `incidents.eta_at` : la date prévue est visible sur la carte publique (« Fin prévue »), à côté du délai en texte libre de la v0.3.
+
+**Commentaires** (`/api/incidents/{id}/comments`)
+- Agents : commentaire interne (par défaut) ou visible des citoyens qui ont signalé l'incident ; un message public les notifie.
+- Citoyen ayant signalé l'incident : voit les messages publics, signés « STEG » / « SONEDE » (jamais le nom de l'agent), et peut ajouter une information tant que l'incident est ouvert. Ses messages ne sont jamais internes et sont signés « Citoyen ». Les autres citoyens n'y ont pas accès.
+
+**Base** : révision Alembic `0004` (tables `teams`, `interventions`, `comments` ; colonne `incidents.eta_at`).
+
+**Site**
+- Espace agent : bloc « Intervention » (création, mise à jour, ajout d'équipe, interventions passées avec compte rendu) et bloc « Commentaires » (interne ou visible des citoyens). Les noms d'équipes et d'agents ne sont pas « traduits ».
+- Carte : pour ses propres signalements, le citoyen voit « Suivi de mon signalement » (étapes, messages de l'organisme) et peut envoyer une information.
+- Arabe : 51 nouveaux textes dans `i18n-ar.js`.
+
+**Corrigé au passage** : `lower()` de SQLite ignore les lettres accentuées (« Équipe » ≠ « équipe ») ; la comparaison des noms d'équipes se fait en Python.
+
+**Vérifications** : nouveau `tests/test_operations.py` (7 cas). **116/116 sur SQLite et 116/116 sur PostgreSQL.** Parcours vérifié dans le navigateur en arabe (agent : acceptation, équipe, intervention, commentaire public ; citoyen : suivi et réponse).
+
 ### 2026-11-15 — Phase 3, étape 1 : cycle de vie des incidents et historique
 **États contrôlés** (`app/workflow.py`)
 - Le statut libre est remplacé par un état codé : `reported` (Signalé) → `verifying` (En vérification) → `accepted` (Accepté) → `assigned` (Assigné) → `in_progress` (En cours d'intervention) → `resolved` (Résolu), plus `rejected` (Rejeté : doublon, faux signalement). Les prévisions IA ont l'état `forecast` et ne changent jamais d'état.

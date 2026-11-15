@@ -370,6 +370,7 @@ function openDetail(id) {
      <div class="row"><span>Niveau</span><b style="color:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</b></div>
      <div class="row"><span>Statut</span><b>${esc(i.status)}</b></div>
      <div class="row"><span>${i.src === "ai" ? "Fenêtre" : "Délai estimé"}</span><b>${esc(i.eta)}</b></div>
+     ${i.eta_at ? `<div class="row"><span>Fin prévue</span><b translate="no">${new Date(i.eta_at).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR", {dateStyle: "short", timeStyle: "short"})}</b></div>` : ""}
      ${i.src !== "ai" ? `<div class="row"><span>Utilisateurs concernés</span><b>${i.users}</b></div>
        <div class="row"><span>Zone estimée</span><b>≈ ${(zoneRadius(i) / 1000).toFixed(1)} km de rayon</b></div>` : ""}
      ${i.prob ? `<div class="row" style="display:block"><span>Indice estimé</span><b> ${i.prob}/100</b><div class="bar"><i style="width:${i.prob}%;background:var(--ai)"></i></div></div>` : ""}
@@ -378,10 +379,34 @@ function openDetail(id) {
      ${canConfirm(i) ? `<div class="row" style="display:block;border:0"><button class="btn sm" onclick="confirmInc(${i.id})">Moi aussi, je suis concerné</button>
        <div class="hint">Confirme cet incident sans créer de doublon. Votre position n'est pas envoyée.</div></div>` : ""}
      <div class="note ${i.src === "ai" ? "ai" : ""}">${esc(i.desc)}${i.src === "ai" ? "<br><b>Prévision expérimentale : ce n'est pas un événement réel ni confirmé.</b>" : ""}${i.src === "citizen" ? "<br><i>Information non confirmée par l'organisme.</i>" : ""}</div>
+     ${MY_REPORTS.has(i.id) ? '<div id="follow"></div>' : ""}
      <h6>Météo · ${esc(i.gov)}</h6>${wxBlock(i.gov)}
      ${riskBlock(i.gov, i.net)}
    </div>`;
   d.classList.add("show");
+  if (MY_REPORTS.has(i.id)) loadFollow(i.id);
+}
+/* Suivi de mes signalements : étapes et messages de l'organisme, réponse possible tant que l'incident est ouvert */
+let MY_REPORTS = new Set();
+async function loadFollow(id) {
+  let h, msgs;
+  try { [h, msgs] = await Promise.all([AP.api(`/api/incidents/${id}/history`), AP.api(`/api/incidents/${id}/comments`)]); }
+  catch (e) { return; }
+  const box = document.getElementById("follow");
+  if (!box || detail.dataset.id != id) return;
+  const when = t => new Date(t).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR", {dateStyle: "short", timeStyle: "short"});
+  const open = OPEN_STATES.includes(h.state);
+  box.innerHTML = `<h6>Suivi de mon signalement</h6>
+    ${h.events.map(e => `<div class="row"><span translate="no">${when(e.at)}</span><b>${esc(e.to_label || "")}</b></div>${e.note ? `<div class="hint" translate="no">${esc(e.note)}</div>` : ""}`).join("")}
+    ${msgs.length ? `<h6>Messages</h6>` + msgs.map(m => `<div class="note"><small><span translate="no">${when(m.created_at)}</span> · <span>${esc(m.author)}</span></small><br><span translate="no">${esc(m.body)}</span></div>`).join("") : ""}
+    ${open ? `<div class="field" style="margin-top:8px"><label for="fBody">Ajouter une information pour l'organisme</label><textarea id="fBody" maxlength="1000" rows="2"></textarea></div>
+      <button class="btn sm" onclick="sendFollow(${id})">Envoyer</button>` : ""}`;
+}
+async function sendFollow(id) {
+  const body = (document.getElementById("fBody").value || "").trim();
+  if (!body) return toast("Écrivez un message.");
+  try { await AP.api(`/api/incidents/${id}/comments`, {method: "POST", body: {body}}); toast("Message envoyé à l'organisme."); loadFollow(id); }
+  catch (e) { toast(e.message, true); }
 }
 function closeDetail() { detail.classList.remove("show"); delete detail.dataset.id; }
 const OPEN_STATES = ["reported", "verifying", "accepted", "assigned", "in_progress"];
@@ -516,6 +541,7 @@ async function loadAccount() {
   mineTab.style.display = "";
   try {
     const [n, r] = await Promise.all([AP.api("/api/me/notifications"), AP.api("/api/me/reports")]);
+    MY_REPORTS = new Set(r.map(i => i.id));
     const unread = n.filter(x => !x.read).length;
     nBadge.style.display = unread ? "inline" : "none"; nBadge.textContent = unread;
     notifList.innerHTML = (unread ? '<button class="btn line sm" style="margin-bottom:10px" onclick="readAll()">Tout marquer comme lu</button>' : "") +

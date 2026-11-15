@@ -45,7 +45,7 @@ NOTE_REQUIRED = {"rejected", "resolved"}          # motif du rejet / compte rend
 REOPEN = {("resolved", "in_progress"), ("rejected", "reported")}
 
 # États qu'un agent peut choisir en publiant lui-même un incident officiel
-INITIAL_OFFICIAL = ("accepted", "assigned", "in_progress")
+INITIAL_OFFICIAL = ("accepted", "in_progress")      # « Assigné » passe par la création d'une intervention
 
 # Libellés libres de la v0.3 → code (révision 0003). Tout libellé inconnu : voir legacy_state().
 LEGACY_LABELS = {
@@ -117,9 +117,36 @@ def transition(c, row, to: str, actor: dict, note: str = "") -> None:
         raise HTTPException(422, f"Indiquez {what} (5 caractères au moins)")
     if (cur, to) in REOPEN and len(note) < 5:
         raise HTTPException(422, "Indiquez la raison de la réouverture (5 caractères au moins)")
+    _sync_intervention(c, row["id"], cur, to, note)
     c.execute("UPDATE incidents SET state=?, status=?, updated_at=? WHERE id=?",
               (to, LABELS[to], db.now_ms(), row["id"]))
     record(c, row["id"], actor, "state", cur, to, note=note)
+
+
+def open_intervention(c, incident_id: int):
+    return c.execute("SELECT * FROM interventions WHERE incident_id=? AND status IN ('planned','in_progress')",
+                     (incident_id,)).fetchone()
+
+
+def _sync_intervention(c, incident_id: int, cur: str, to: str, note: str) -> None:
+    """L'intervention ouverte suit l'état de l'incident (début, fin, compte rendu, annulation)."""
+    iv = open_intervention(c, incident_id)
+    now = db.now_ms()
+    if to == "assigned":
+        if not iv:
+            raise HTTPException(422, {"code": "intervention_required",
+                                      "message": "Créez d'abord l'intervention (équipe, responsable, date prévue)"})
+        c.execute("UPDATE interventions SET status='planned', updated_at=? WHERE id=?", (now, iv["id"]))
+    elif not iv:
+        return
+    elif to == "in_progress":
+        c.execute("UPDATE interventions SET status='in_progress', started_at=COALESCE(started_at, ?), updated_at=? WHERE id=?",
+                  (now, now, iv["id"]))
+    elif to == "resolved":
+        c.execute("UPDATE interventions SET status='done', ended_at=?, report=?, updated_at=? WHERE id=?",
+                  (now, note, now, iv["id"]))
+    elif to in ("accepted", "rejected"):
+        c.execute("UPDATE interventions SET status='cancelled', ended_at=?, updated_at=? WHERE id=?", (now, now, iv["id"]))
 
 
 def event_to_dict(r, full: bool) -> dict:

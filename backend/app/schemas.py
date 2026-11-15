@@ -142,7 +142,7 @@ class IncidentIn(BaseModel):
     lng: float = Field(ge=geo.LNG_MIN, le=geo.LNG_MAX)
     level: Literal["low", "mid", "high"] = "mid"
     eta: str = Field(default="Non estimé", max_length=120)
-    state: Literal["accepted", "assigned", "in_progress"] = "in_progress"
+    state: Literal["accepted", "in_progress"] = "in_progress"
     description: str = Field(default="", max_length=500)
     src: Literal["official", "confirmed"] = "official"
 
@@ -156,6 +156,69 @@ class IncidentIn(BaseModel):
 class TransitionIn(BaseModel):
     to: Literal["reported", "verifying", "accepted", "assigned", "in_progress", "resolved", "rejected"]
     note: str = Field(default="", max_length=1000)
+
+
+def _check_eta(v):
+    if v is None:
+        return v
+    import time
+    now = int(time.time() * 1000)
+    if not (now - 86_400_000 <= v <= now + 366 * 86_400_000):
+        raise ValueError("Date prévue hors limites (de hier à un an)")
+    return v
+
+
+class TeamIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    gov: str | None = None
+    org: Literal["steg", "sonede"] | None = None          # administrateur seulement
+
+    _n = field_validator("name", mode="before")(_norm)
+
+    @field_validator("gov")
+    @classmethod
+    def _g(cls, v):
+        if v is not None and v not in geo.GOV:
+            raise ValueError("Gouvernorat inconnu")
+        return v
+
+
+class TeamPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    active: bool | None = None
+
+    _n = field_validator("name", mode="before")(_norm)
+
+
+class InterventionIn(BaseModel):
+    team_id: int
+    lead_id: int | None = None
+    description: str = Field(default="", max_length=1000)
+    eta_at: int | None = None
+
+    _e = field_validator("eta_at")(_check_eta)
+
+
+class InterventionPatch(BaseModel):
+    team_id: int | None = None
+    lead_id: int | None = None
+    description: str | None = Field(default=None, max_length=1000)
+    eta_at: int | None = None
+
+    _e = field_validator("eta_at")(_check_eta)
+
+    @model_validator(mode="after")
+    def not_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("Aucune modification fournie")
+        return self
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+    internal: bool = True
+
+    _n = field_validator("body", mode="before")(_norm)
 
 
 class ScheduledIn(BaseModel):
