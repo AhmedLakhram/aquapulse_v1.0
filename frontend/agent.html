@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaPulse TN — Espace agent</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/static/assets/common.css">
+<style>
+.dash{padding:16px;max-width:1500px;margin:0 auto}
+.cols{display:grid;grid-template-columns:400px 1fr;gap:14px;align-items:start}
+.listbox{max-height:calc(100vh - 290px);min-height:240px;overflow:auto}
+.item{border:1px solid var(--line);border-left:5px solid var(--elec);border-radius:10px;padding:10px 12px;margin-bottom:9px;cursor:pointer;background:#fff}
+.item.water{border-left-color:var(--water)}
+.item:hover{box-shadow:0 2px 10px rgba(11,42,74,.12)}
+.item.sel{outline:2px solid var(--teal);background:#f1fbfb}
+.item h4{font-size:14px;color:var(--navy);margin-bottom:2px}
+.item p{font-size:12.5px;color:var(--muted)}
+.item .tag{margin-top:6px}
+#map{height:340px}
+.ehead{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ehead h3{color:var(--navy);font-size:17px}
+.desc{background:var(--bg);border-radius:8px;padding:9px 11px;font-size:13.5px;margin-bottom:10px}
+.row3{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px}
+.row3 b{color:var(--text)}
+.note{margin-top:8px;font-size:13px;padding:10px 12px;border-radius:8px;background:#efe9fb;color:#4a2c91}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 10px}
+.pin{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:1000px){.cols{grid-template-columns:1fr}.listbox{max-height:340px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <svg viewBox="-20 -20 40 40" role="img" aria-label="AquaPulse TN"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>
+    <span>Aqua<em>Pulse</em> TN</span>
+  </div>
+  <span class="badge" id="orgBadge">Espace agent</span>
+  <div class="spacer"></div>
+  <a class="toplink" href="/">Carte publique</a>
+  <span class="who" id="who"></span>
+  <button class="btn ghost" onclick="AP.logout()">Déconnexion</button>
+</header>
+
+<main class="dash">
+  <div class="kpis" id="kpis"></div>
+  <div class="cols">
+    <section class="card">
+      <div class="chips" id="chips"></div>
+      <input class="search" id="q" type="text" placeholder="Rechercher (lieu, gouvernorat, mot-clé)…">
+      <div class="listbox" id="list"></div>
+    </section>
+
+    <section>
+      <div class="card" style="padding:0;overflow:hidden"><div id="map"></div></div>
+      <div class="card" style="margin-top:14px">
+        <div class="tabs">
+          <button class="active" data-t="edit">Incident sélectionné</button>
+          <button data-t="pub">Publier un incident</button>
+          <button data-t="sch">Programmer une interruption</button>
+        </div>
+
+        <div class="tp active" id="t-edit"><div class="empty">Sélectionnez un incident dans la liste ou sur la carte.</div></div>
+
+        <div class="tp" id="t-pub">
+          <p class="hint">Cliquez sur la carte pour placer l'incident (ou renseignez le gouvernorat). Il sera publié comme information officielle.</p>
+          <div class="grid2">
+            <div class="field" id="pNetBox" style="display:none"><label>Réseau</label><select id="pNet"><option value="elec">Électricité</option><option value="water">Eau</option></select></div>
+            <div class="field"><label>Type d'incident</label><input id="pKind" type="text" maxlength="80" list="kinds" placeholder="ex. Coupure d'électricité"><datalist id="kinds"></datalist></div>
+            <div class="field"><label>Gouvernorat</label><select id="pGov"></select></div>
+            <div class="field"><label>Lieu</label><input id="pPlace" type="text" maxlength="80" placeholder="Quartier, rue, poste…"></div>
+            <div class="field"><label>Niveau</label><select id="pLevel"><option value="low">Faible</option><option value="mid" selected>Modéré</option><option value="high">Élevé</option></select></div>
+            <div class="field"><label>Statut</label><input id="pStatus" type="text" maxlength="80" value="En cours d'intervention"></div>
+            <div class="field" style="grid-column:1/-1"><label>Délai estimé</label><input id="pEta" type="text" maxlength="120" placeholder="ex. Rétablissement vers 18:30"></div>
+            <div class="field" style="grid-column:1/-1"><label>Description</label><textarea id="pDesc" maxlength="500"></textarea></div>
+            <div class="field"><label>Latitude</label><input id="pLat" type="number" step="any"></div>
+            <div class="field"><label>Longitude</label><input id="pLng" type="number" step="any"></div>
+          </div>
+          <div class="acts"><button class="btn" onclick="publishIncident()">Publier l'incident</button></div>
+        </div>
+
+        <div class="tp" id="t-sch">
+          <p class="hint">Annoncez une coupure programmée. Cliquez sur la carte pour la situer.</p>
+          <div class="grid2">
+            <div class="field" id="sNetBox" style="display:none"><label>Réseau</label><select id="sNet"><option value="elec">Électricité</option><option value="water">Eau</option></select></div>
+            <div class="field"><label>Gouvernorat</label><select id="sGov"></select></div>
+            <div class="field"><label>Zone concernée</label><input id="sPlace" type="text" maxlength="80"></div>
+            <div class="field"><label>Début</label><input id="sStart" type="datetime-local"></div>
+            <div class="field"><label>Fin</label><input id="sEnd" type="datetime-local"></div>
+            <div class="field" style="grid-column:1/-1"><label>Motif</label><input id="sWhy" type="text" maxlength="200" placeholder="ex. Maintenance du réseau"></div>
+            <div class="field"><label>Latitude</label><input id="sLat" type="number" step="any"></div>
+            <div class="field"><label>Longitude</label><input id="sLng" type="number" step="any"></div>
+          </div>
+          <div class="acts"><button class="btn" onclick="publishScheduled()">Publier l'interruption</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/assets/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const {esc, ago, toast} = AP;
+const STATUSES = ["En attente de vérification", "Équipe en route", "En cours d'intervention", "En cours d'analyse", "Planifié", "Résolu"];
+const LEVEL = {low: ['Faible', '#2e9e5b'], mid: ['Modéré', '#f08a00'], high: ['Élevé', '#d6342c']};
+const SRC = {official: 'Annonce officielle', confirmed: 'Confirmé', citizen: 'Signalé par des citoyens', ai: 'Prévision IA (non confirmée)'};
+const NETN = {elec: '⚡ Électricité', water: '💧 Eau'};
+const KINDS = {elec: ["Coupure d'électricité", "Défaut de ligne", "Surcharge de poste"], water: ["Coupure d'eau", "Fuite sur conduite", "Baisse de pression"]};
+const FILTERS = {
+  todo: i => i.src === 'citizen' && i.status !== 'Résolu',
+  doing: i => (i.src === 'official' || i.src === 'confirmed') && i.status !== 'Résolu',
+  done: i => i.status === 'Résolu',
+  ai: i => i.src === 'ai',
+  all: () => true,
+};
+const FNAMES = {todo: 'À traiter', doing: 'En cours', done: 'Résolus', ai: 'Prévisions IA', all: 'Tous'};
+
+let ME, ALL = [], FILTER = 'todo', SEL = null, GOVS = [], map, layer, pin = null, shownUpdated = null;
+
+const tab = () => document.querySelector('.tabs button.active').dataset.t;
+function showTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+  document.querySelectorAll('.tp').forEach(p => p.classList.toggle('active', p.id === 't-' + t));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+
+(async () => {
+  ME = await AP.guard(['steg', 'sonede', 'admin']);
+  if (!ME) return;
+  $('who').textContent = ME.name + (ME.matricule ? ' · ' + ME.matricule : '');
+  $('orgBadge').textContent = ME.role === 'steg' ? '⚡ STEG' : ME.role === 'sonede' ? '💧 SONEDE' : 'Administration';
+  if (ME.role === 'admin') { $('pNetBox').style.display = $('sNetBox').style.display = 'block'; }
+  const gs = await AP.api('/api/governorates', {auth: false});
+  GOVS = gs.filter(g => !ME.govs.length || ME.govs.includes(g.name));
+  const opts = GOVS.map(g => `<option>${esc(g.name)}</option>`).join('');
+  $('pGov').innerHTML = $('sGov').innerHTML = opts;
+  if (ME.govs.length) $('orgBadge').textContent += ' · ' + ME.govs.join(', ');
+  initMap();
+  fillKinds();
+  $('pNet').onchange = fillKinds;
+  $('pGov').onchange = () => centerOn('p');
+  $('sGov').onchange = () => centerOn('s');
+  $('q').oninput = () => { renderList(); renderMarkers(); };
+  await load();
+  AP.live(() => load());
+})();
+
+const myNet = prefix => ME.role === 'steg' ? 'elec' : ME.role === 'sonede' ? 'water' : $(prefix + 'Net').value;
+function fillKinds() { $('kinds').innerHTML = KINDS[myNet('p')].map(k => `<option value="${esc(k)}">`).join(''); }
+
+/* ---------- Données ---------- */
+async function load() {
+  try { ALL = await AP.api('/api/agent/incidents'); }
+  catch (e) { if (e.status === 401 || e.status === 403) return AP.logout(); toast(e.message, true); return; }
+  renderKpis(); renderChips(); renderList(); renderMarkers();
+  if (SEL) {
+    const cur = ALL.find(i => i.id === SEL);
+    if (!cur) { SEL = null; renderEditor(); }
+    else if (cur.updated !== shownUpdated) renderEditor();   // ne pas écraser une saisie en cours si rien n'a changé
+  }
+}
+const visibleList = () => {
+  const q = $('q').value.trim().toLowerCase();
+  const f = ALL.filter(FILTERS[FILTER]).filter(i => !q || (i.place + ' ' + i.gov + ' ' + i.kind + ' ' + i.desc).toLowerCase().includes(q));
+  return FILTER === 'todo' ? f.sort((a, b) => b.users - a.users || b.t - a.t) : f.sort((a, b) => b.updated - a.updated);
+};
+
+function renderKpis() {
+  const c = f => ALL.filter(FILTERS[f]).length;
+  const high = ALL.filter(i => i.src !== 'ai' && i.status !== 'Résolu' && i.level === 'high').length;
+  $('kpis').innerHTML = [
+    ['À traiter', c('todo'), c('todo') ? 'alert' : ''], ['En cours', c('doing'), ''],
+    ['Niveau élevé', high, high ? 'alert' : ''], ['Prévisions IA', c('ai'), ''], ['Résolus', c('done'), ''],
+  ].map(([l, n, cl]) => `<div class="kpi ${cl}"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+function renderChips() {
+  $('chips').innerHTML = Object.keys(FNAMES).map(k =>
+    `<span class="chip ${k === FILTER ? 'on' : ''}" onclick="setFilter('${k}')">${FNAMES[k]} (${ALL.filter(FILTERS[k]).length})</span>`).join('');
+}
+function setFilter(k) { FILTER = k; renderChips(); renderList(); renderMarkers(); }
+function renderList() {
+  const data = visibleList();
+  $('list').innerHTML = data.length ? data.map(i => `
+    <div class="item ${i.net === 'water' ? 'water' : ''} ${i.id === SEL ? 'sel' : ''}" onclick="select(${i.id})">
+      <h4>${esc(i.kind)}</h4>
+      <p>${esc(i.place)}, ${esc(i.gov)} · ${ago(i.t)}${i.src === 'citizen' ? ' · ' + i.users + ' personne(s)' : ''}</p>
+      <span class="tag t-${i.src}">${SRC[i.src]}</span>
+      <span class="tag" style="background:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</span>
+    </div>`).join('') : '<div class="empty">Rien dans cette catégorie.</div>';
+}
+
+/* ---------- Carte ---------- */
+function initMap() {
+  map = L.map('map').setView([34.2, 9.6], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap', maxZoom: 18}).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  map.on('click', e => { const t = tab(); if (t === 'pub' || t === 'sch') setCoords(t === 'pub' ? 'p' : 's', e.latlng.lat, e.latlng.lng); });
+}
+function renderMarkers() {
+  layer.clearLayers();
+  visibleList().forEach(i => {
+    const m = L.circleMarker([i.lat, i.lng], {
+      radius: i.id === SEL ? 12 : 8, weight: 3, color: LEVEL[i.level][1],
+      fillColor: i.net === 'elec' ? '#f5a300' : '#0fb5ba', fillOpacity: i.src === 'ai' ? .15 : .9,
+      dashArray: i.src === 'ai' ? '4 3' : null,
+    }).on('click', () => select(i.id));
+    layer.addLayer(m);
+  });
+}
+function setCoords(p, lat, lng) {
+  $(p + 'Lat').value = (+lat).toFixed(5); $(p + 'Lng').value = (+lng).toFixed(5);
+  if (pin) pin.setLatLng([lat, lng]); else pin = L.marker([lat, lng]).addTo(map);
+}
+function centerOn(p) {
+  const g = GOVS.find(x => x.name === $(p + 'Gov').value);
+  if (g && !$(p + 'Lat').value) setCoords(p, g.lat, g.lng);
+  if (g) map.flyTo([g.lat, g.lng], 9);
+}
+
+/* ---------- Édition d'un incident ---------- */
+function select(id) {
+  SEL = id; showTab('edit'); renderEditor(); renderList(); renderMarkers();
+  const i = ALL.find(x => x.id === id); if (i) map.flyTo([i.lat, i.lng], 11);
+}
+function renderEditor() {
+  const el = $('t-edit'), i = ALL.find(x => x.id === SEL);
+  if (!i) { shownUpdated = null; el.innerHTML = '<div class="empty">Sélectionnez un incident dans la liste ou sur la carte.</div>'; return; }
+  shownUpdated = i.updated;
+  const opts = STATUSES.includes(i.status) ? STATUSES : [i.status, ...STATUSES];
+  el.innerHTML = `
+    <div class="ehead">
+      <div><h3>${esc(i.kind)}</h3><p class="muted">${NETN[i.net]} · ${esc(i.place)}, ${esc(i.gov)} · ${ago(i.t)}</p></div>
+      <div><span class="tag t-${i.src}">${SRC[i.src]}</span></div>
+    </div>
+    <p class="desc">${esc(i.desc) || '—'}</p>
+    <div class="row3">
+      <span>Personnes distinctes : <b>${i.users}</b></span>
+      <span>Niveau : <b style="color:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</b></span>
+      <span>Dernière action : <b>${esc(i.agent || '—')}</b></span>
+    </div>
+    ${i.src === 'ai' ? `<div class="note">Prévision expérimentale${i.prob ? ' (probabilité estimée ' + i.prob + ' %)' : ''} : elle ne peut pas être modifiée ni présentée comme un événement réel.</div>` : `
+    <div class="grid2">
+      <div class="field"><label>Statut</label><select id="eStatus">${opts.map(s => `<option ${s === i.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+      <div class="field"><label>Niveau</label><select id="eLevel">${['low', 'mid', 'high'].map(l => `<option value="${l}" ${l === i.level ? 'selected' : ''}>${LEVEL[l][0]}</option>`).join('')}</select></div>
+      <div class="field" style="grid-column:1/-1"><label>Délai estimé</label><input id="eEta" type="text" maxlength="120" value="${esc(i.eta)}"></div>
+      <div class="field" style="grid-column:1/-1"><label>Description</label><textarea id="eDesc" maxlength="500">${esc(i.desc)}</textarea></div>
+    </div>
+    <div class="acts">
+      <button class="btn" onclick="save()">Enregistrer</button>
+      ${i.src === 'citizen' ? `<button class="btn sec" onclick="save({src:'confirmed'})">Confirmer le signalement</button>` : ''}
+      ${i.src !== 'official' ? `<button class="btn sec" onclick="save({src:'official'})">Publier comme annonce officielle</button>` : ''}
+      ${i.status !== 'Résolu' ? `<button class="btn danger" onclick="save({status:'Résolu'})">Marquer résolu</button>` : ''}
+    </div>
+    <p class="hint" style="margin-top:10px">Les citoyens qui ont signalé cet incident sont prévenus des changements de statut, de confirmation et de délai.</p>`}`;
+}
+async function save(extra = {}) {
+  const i = ALL.find(x => x.id === SEL); if (!i) return;
+  const body = {...extra};
+  const st = $('eStatus').value, eta = $('eEta').value.trim(), lv = $('eLevel').value, ds = $('eDesc').value.trim();
+  if (st !== i.status && !('status' in body)) body.status = st;
+  if (eta && eta !== i.eta) body.eta = eta;
+  if (lv !== i.level) body.level = lv;
+  if (ds && ds !== i.desc) body.description = ds;
+  if (!Object.keys(body).length) return toast('Aucune modification.');
+  try {
+    await AP.api('/api/incidents/' + i.id, {method: 'PATCH', body});
+    toast('Incident mis à jour.');
+    await load(); renderEditor();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- Publication ---------- */
+const num = id => $(id).value === '' ? NaN : +$(id).value;
+async function publishIncident() {
+  const body = {net: myNet('p'), kind: $('pKind').value.trim(), gov: $('pGov').value, place: $('pPlace').value.trim(),
+    lat: num('pLat'), lng: num('pLng'), level: $('pLevel').value, eta: $('pEta').value.trim() || 'Non estimé',
+    status: $('pStatus').value.trim() || "En cours d'intervention", description: $('pDesc').value.trim(), src: 'official'};
+  if (!body.kind || !body.place) return toast('Renseignez le type et le lieu.', true);
+  if (isNaN(body.lat) || isNaN(body.lng)) return toast('Placez l\'incident sur la carte (ou saisissez les coordonnées).', true);
+  try {
+    const r = await AP.api('/api/incidents', {method: 'POST', body});
+    toast('Incident publié.');
+    ['pKind', 'pPlace', 'pEta', 'pDesc', 'pLat', 'pLng'].forEach(k => $(k).value = '');
+    await load(); select(r.id);
+  } catch (e) { toast(e.message, true); }
+}
+async function publishScheduled() {
+  const s = new Date($('sStart').value).getTime(), e = new Date($('sEnd').value).getTime();
+  const body = {net: myNet('s'), gov: $('sGov').value, place: $('sPlace').value.trim(), starts_at: s, ends_at: e,
+    why: $('sWhy').value.trim(), lat: num('sLat'), lng: num('sLng')};
+  if (isNaN(s) || isNaN(e)) return toast('Indiquez le début et la fin.', true);
+  if (!body.place || body.why.length < 3) return toast('Renseignez la zone et le motif.', true);
+  if (isNaN(body.lat) || isNaN(body.lng)) return toast('Situez la zone sur la carte.', true);
+  try {
+    await AP.api('/api/scheduled', {method: 'POST', body});
+    toast('Interruption programmée publiée.');
+    ['sPlace', 'sWhy', 'sStart', 'sEnd', 'sLat', 'sLng'].forEach(k => $(k).value = '');
+  } catch (err) { toast(err.message, true); }
+}
+</script>
+</body>
+</html>

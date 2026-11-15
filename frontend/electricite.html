@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Électricité & STEG — AquaPulse TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/ai.js"></script>
+<script src="/static/assets/site.js"></script>
+</head>
+<body data-net="elec">
+<script>APSite.header('elec')</script>
+<div class="page">
+<section class="hero sm elec"><div class="orb" style="width:520px;height:520px;right:-120px;top:-160px"></div><div class="wrap media-grid"><div>
+  <div class="crumbs"><a href="/">Accueil</a> › Électricité & STEG</div>
+  <span class="eyebrow" style="color:#ffe2a6">⚡ Réseau électrique</span>
+  <h1>Coupures d'<em>électricité</em> : où, pourquoi, jusqu'à quand</h1>
+  <p class="lead">Suivez les incidents sur le réseau électrique, les coupures programmées par la STEG et les zones où la météo augmente le risque de panne.</p>
+  <div class="acts"><a class="btn white" href="/carte?net=elec&amp;layer=zones">Voir la carte du réseau</a><a class="btn ghost" href="/carte?report=1">Signaler un incident</a></div>
+  </div>
+  <figure class="hero-photo"><img src="/static/assets/img/electricite-pylone.webp" alt="Technicien intervenant sur un pylône électrique" width="600" height="400" fetchpriority="high"><figcaption>Intervention sur une ligne haute tension</figcaption></figure>
+</div><svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C240 120 480 20 720 60 C960 100 1200 30 1440 70 V120 H0Z" fill="#f5f8fb"/><path d="M0 90 C300 50 520 120 820 86 C1080 58 1260 100 1440 84 V120 H0Z" fill="#f5f8fb" opacity=".55"/></svg></section>
+
+<div class="kpis"><div class="wrap"><div class="grid">
+  <div class="kpi elec"><b id="kA">0</b><span>Incidents actifs</span></div>
+  <div class="kpi" style="border-top-color:var(--crit)"><b id="kH">0</b><span>Niveau élevé</span></div>
+  <div class="kpi"><b id="kU">0</b><span>Utilisateurs concernés</span></div>
+  <div class="kpi sched"><b id="kS">0</b><span>Interruptions programmées</span></div>
+</div></div></div>
+
+<section class="sec"><div class="wrap split" style="align-items:start">
+  <div><span class="eyebrow">En ce moment</span><h2 class="t">Incidents prioritaires</h2>
+    <p class="sub" style="margin-bottom:18px">Triés par niveau de perturbation. Cliquez pour les voir sur la carte.</p>
+    <div id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+  <div><span class="eyebrow">À venir</span><h2 class="t">Coupures programmées</h2>
+    <p class="sub" style="margin-bottom:18px">Travaux annoncés par la STEG.</p>
+    <div id="sched"><div class="skel"></div></div>
+    <a class="btn line sm" href="/interruptions" style="margin-top:6px">Toutes les interruptions</a></div>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+  <span class="eyebrow">Par région</span><h2 class="t">Incidents actifs par gouvernorat</h2>
+  <div class="tbl-wrap mt"><table class="tbl"><thead><tr><th>Gouvernorat</th><th>Incidents</th><th>Utilisateurs concernés</th><th>Gravité</th><th></th></tr></thead><tbody id="govs"></tbody></table></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow" style="color:var(--ai)">AquaPulse AI</span><h2 class="t">Où le risque est le plus élevé aujourd'hui</h2>
+  <p class="sub">Indice de 0 à 100 calculé à partir de la météo du jour et des incidents en cours. C'est une aide à l'anticipation, pas un incident confirmé.</p>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Gouvernorat</th><th>Indice</th><th>Principal facteur</th></tr></thead><tbody id="risk"><tr><td colspan="3"><div class="skel"></div></td></tr></tbody></table></div>
+  <p class="src-note" id="riskNote"></p>
+  <a class="btn line sm mt" href="/ia">Comprendre l'indice</a>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+  <span class="eyebrow">Conseils</span><h2 class="t">Pendant une coupure</h2>
+  <div class="cards c4 mt"><div class="card reveal"><div class="ic">🔌</div><h3>Débranchez les appareils sensibles</h3><p>Réfrigérateur mis à part, débranchez ordinateurs et téléviseurs pour éviter la surtension au retour du courant.</p></div><div class="card reveal"><div class="ic">🧊</div><h3>Gardez le froid</h3><p>Un réfrigérateur fermé conserve les aliments environ 4 heures, un congélateur plein environ 48 heures.</p></div><div class="card reveal"><div class="ic">🕯️</div><h3>Évitez les bougies</h3><p>Préférez une lampe torche. Ne faites jamais tourner un groupe électrogène à l'intérieur.</p></div><div class="card reveal"><div class="ic">📣</div><h3>Signalez la coupure</h3><p>Un signalement aide les équipes à délimiter la zone touchée. Plus il y a de personnes distinctes, plus le niveau monte.</p></div></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow">Écosystème</span><h2 class="t">Acteurs concernés</h2>
+  <p class="sub" style="margin-bottom:18px">Organismes avec lesquels une collaboration est envisagée.</p>
+  <div id="pt"></div>
+  <p class="disclaim">Aucun partenariat officiel n'existe à ce jour : ces organismes sont cités comme partenaires envisagés du projet.</p>
+</div></section>
+</div>
+<script>APSite.footer()</script>
+<script>APSite.partners(document.getElementById('pt'), false, ["STEG","ANME","MIME","INM","TT","ONPC","Municipalités"])</script>
+<script src="/static/assets/sector.js"></script>
+</body>
+</html>

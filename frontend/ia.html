@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaPulse AI — Météo et indice de risque — AquaPulse TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/ai.js"></script>
+<script src="/static/assets/site.js"></script>
+<style>
+.fac{display:flex;flex-wrap:wrap;gap:6px}
+.fac span{background:#f3effc;color:#45288f;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.rules td:nth-child(3){font-weight:800;color:var(--ai);white-space:nowrap}
+.wx-card .t{font-size:24px;font-weight:800;color:var(--navy)}
+.wx-card .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+</style>
+</head>
+<body>
+<script>APSite.header('ia')</script>
+<div class="page">
+<section class="hero sm ai"><div class="orb" style="width:520px;height:520px;right:-120px;top:-160px"></div><div class="wrap">
+  <div class="crumbs"><a href="/">Accueil</a> › AquaPulse AI</div>
+  <span class="eyebrow" style="color:#d9ccff">🧠 Prévisions expérimentales</span>
+  <h1>Anticiper les coupures avec la <em>météo</em> et les signaux du terrain</h1>
+  <p class="lead">Pour chaque gouvernorat, AquaPulse calcule un indice de risque de 0 à 100 sur les réseaux d'électricité et d'eau. Chaque point est expliqué.</p>
+  <div class="acts"><a class="btn white" href="/carte?layer=risk,temp">Voir les zones à risque sur la carte</a></div>
+</div><svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C240 120 480 20 720 60 C960 100 1200 30 1440 70 V120 H0Z" fill="#f5f8fb"/></svg></section>
+
+<section class="sec" style="padding-top:40px"><div class="wrap">
+  <div class="notice ai"><b>À lire avant tout.</b> Ce n'est pas un modèle entraîné : il n'existe pas encore d'historique d'incidents assez riche pour cela. L'indice applique des règles pondérées et publiques. Ce n'est <b>ni une probabilité, ni un incident réel ou confirmé</b>.</div>
+</div></section>
+
+<section class="sec" style="padding-top:10px"><div class="wrap">
+  <span class="eyebrow">Classement du jour</span><h2 class="t">Indice de risque par gouvernorat</h2>
+  <div class="chips" id="netChips" style="margin-top:14px">
+    <button class="chip on" data-n="all">Les deux réseaux</button><button class="chip" data-n="elec">⚡ Électricité</button><button class="chip" data-n="water">💧 Eau</button>
+  </div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Gouvernorat</th><th>Réseau</th><th>Indice</th><th>Facteurs</th></tr></thead><tbody id="rank"><tr><td colspan="4"><div class="skel"></div></td></tr></tbody></table></div>
+  <p class="src-note" id="note"></p>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+  <span class="eyebrow">Météo</span><h2 class="t">Conditions du jour</h2>
+  <p class="sub" style="margin-bottom:20px" id="wxSub">Température, rafales et pluie prévues pour chaque gouvernorat.</p>
+  <div class="wx-grid" id="wx"></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow">Méthode</span><h2 class="t">Comment l'indice est calculé</h2>
+  <p class="sub">Base de 5 points, à laquelle s'ajoutent les facteurs ci-dessous, plafonnée à 100. Niveau modéré à partir de 35, élevé à partir de 60.</p>
+  <div class="cards c2">
+    <div class="card"><h3>⚡ Électricité</h3>
+      <table class="tbl rules" style="box-shadow:none;margin-top:10px"><tbody>
+        <tr><td>Température max. ≥ 40 °C</td><td>Pic de climatisation</td><td>+35</td></tr>
+        <tr><td>Température max. ≥ 36 °C</td><td>Forte demande</td><td>+25</td></tr>
+        <tr><td>Température max. ≥ 32 °C</td><td>Demande en hausse</td><td>+12</td></tr>
+        <tr><td>Température min. ≤ 3 °C</td><td>Chauffage électrique</td><td>+10</td></tr>
+        <tr><td>Rafales ≥ 75 / 55 / 40 km/h</td><td>Chute de lignes</td><td>+30 / +18 / +8</td></tr>
+        <tr><td>Orage prévu</td><td>Foudre</td><td>+25</td></tr>
+        <tr><td>Pluie ≥ 20 / 8 mm</td><td>Infiltrations</td><td>+15 / +7</td></tr>
+      </tbody></table></div>
+    <div class="card"><h3>💧 Eau</h3>
+      <table class="tbl rules" style="box-shadow:none;margin-top:10px"><tbody>
+        <tr><td>Température max. ≥ 38 °C</td><td>Pic de consommation</td><td>+28</td></tr>
+        <tr><td>Température max. ≥ 34 °C</td><td>Baisse de pression</td><td>+18</td></tr>
+        <tr><td>Température max. ≥ 30 °C</td><td>Consommation élevée</td><td>+8</td></tr>
+        <tr><td>Température min. ≤ 0 °C</td><td>Rupture de conduites</td><td>+15</td></tr>
+        <tr><td>Pluie ≥ 25 / 10 mm</td><td>Turbidité, arrêt du traitement</td><td>+22 / +10</td></tr>
+        <tr><td>Orage prévu</td><td>Arrêt des pompages</td><td>+10</td></tr>
+      </tbody></table></div>
+  </div>
+  <div class="card mt"><h3>Signaux du terrain (les deux réseaux)</h3>
+    <p>+8 par incident actif sur le réseau dans le gouvernorat (72 dernières heures, plafond +24) et +4 par signalement citoyen de moins de 6 heures (plafond +12).</p>
+    <p style="margin-top:8px"><b>Étape suivante :</b> quand assez d'incidents réels auront été enregistrés, ces poids pourront être appris à partir des données et évalués honnêtement (précision, faux positifs) avant d'être publiés.</p></div>
+</div></section>
+</div>
+<script>APSite.footer()</script>
+<script>
+(async function () {
+  const {GOV, LEVEL} = APData;
+  const d = await APData.load();
+  APSite.live(d.online);
+  const wx = await APAI.weather(GOV);
+  const all = APAI.assessAll(GOV, wx.data, d.incidents);
+  let net = "all";
+  function rank() {
+    const rows = all.filter(r => net === "all" || r.net === net).sort((a, b) => b.score - a.score);
+    document.getElementById("rank").innerHTML = rows.map(r => `<tr>
+      <td><b>${r.gov}</b></td><td>${r.net === "elec" ? "⚡ Électricité" : "💧 Eau"}</td>
+      <td style="min-width:150px"><b style="color:${LEVEL[r.level][1]}">${r.score}/100 · ${LEVEL[r.level][0]}</b><div class="meter"><i style="width:${r.score}%;background:${LEVEL[r.level][1]}"></i></div></td>
+      <td><div class="fac">${r.factors.map(f => `<span title="${AP.esc(f.detail)}">${AP.esc(f.label)} +${f.pts}</span>`).join("") || '<span style="background:#eef3f7;color:var(--muted)">Aucun facteur aggravant</span>'}</div></td></tr>`).join("");
+  }
+  document.querySelectorAll("#netChips .chip").forEach(c => c.onclick = () => {
+    net = c.dataset.n; document.querySelectorAll("#netChips .chip").forEach(x => x.classList.toggle("on", x === c)); rank();
+  });
+  rank();
+  document.getElementById("note").textContent = (wx.simulated
+    ? "Météo simulée : l'API Open-Meteo n'a pas répondu, les valeurs sont des ordres de grandeur saisonniers."
+    : "Météo : Open-Meteo, mise à jour au plus toutes les 30 minutes.") + (d.online ? "" : " Incidents : données de démonstration.");
+  if (wx.simulated) document.getElementById("wxSub").textContent = "Météo simulée (Open-Meteo injoignable) : ordres de grandeur seulement.";
+  document.getElementById("wx").innerHTML = Object.keys(GOV).sort((a, b) => a.localeCompare(b, "fr")).map(g => {
+    const w = wx.data[g] || {};
+    return `<div class="wx-card" style="border-top:4px solid ${APAI.tempColor(w.tmax ?? w.temp)}">
+      <div class="top"><b>${g}</b><span style="font-size:22px">${APAI.WICON(w.code)}</span></div>
+      <div class="t">${Math.round(w.temp)}°</div>
+      <div class="row"><span>${APAI.WMO(w.code)}</span></div>
+      <div class="row"><span>Max / min</span><span>${Math.round(w.tmax ?? w.temp)}° / ${Math.round(w.tmin ?? w.temp)}°</span></div>
+      <div class="row"><span>Rafales</span><span>${Math.round(w.gust || 0)} km/h</span></div>
+      <div class="row"><span>Pluie</span><span>${Math.round(w.rain || 0)} mm</span></div></div>`;
+  }).join("");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Netlify : adresses du site quand on publie le dossier « frontend » seul.
+# Les fichiers communs sont appelés en /static/... comme avec le serveur FastAPI.
+/static/*        /:splat              200
+/carte           /carte.html          200
+/electricite     /electricite.html    200
+/eau             /eau.html            200
+/ia              /ia.html             200
+/interruptions   /interruptions.html  200
+/a-propos        /apropos.html        200
+/login           /login.html          200
+/agent           /agent.html          200
+/admin           /admin.html          200
+
+# Quand le serveur FastAPI sera hébergé ailleurs (ex. Render), enlever le # de la ligne suivante
+# et remplacer l'adresse. Sans cette ligne, le site tourne en mode démonstration.
+# /api/*  https://VOTRE-SERVEUR.onrender.com/api/:splat  200

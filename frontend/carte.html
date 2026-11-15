@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte nationale des incidents — AquaPulse TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/ai.js"></script>
+<script src="/static/assets/site.js"></script>
+<style>
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden}
+.util,.hdr{flex:0 0 auto}
+.banner{background:#fff6e0;border-bottom:1px solid #f1d58a;font-size:13px;padding:7px 20px;color:#6a4b00;flex:0 0 auto}
+.banner.ok{background:#e9f8f3;border-color:#b7e5d3;color:#1f5f44}
+main.mapmain{flex:1;display:flex;min-height:0;position:relative}
+aside{width:400px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1100;flex:0 0 auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+.stat{background:var(--bg);border-radius:12px;padding:9px 6px;text-align:center;border-top:3px solid var(--teal)}
+.stat.e{border-top-color:var(--elec)}.stat.s{border-top-color:var(--sched)}
+.stat b{display:block;font-size:21px;color:var(--navy);font-variant-numeric:tabular-nums}
+.stat small{font-size:11.5px;color:var(--muted);font-weight:600}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:12px 4px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.active{color:var(--navy);border-bottom-color:var(--teal)}
+.panel{flex:1;overflow:auto;padding:14px;display:none}
+.panel.active{display:block}
+.search{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;margin-bottom:10px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+select,input[type=text],textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:76px}
+#map{flex:1;min-width:0;background:#dfe9f0}
+.rcol{position:absolute;top:12px;right:14px;bottom:26px;width:255px;z-index:1000;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.rcol>*{pointer-events:auto}
+.layers{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;flex:0 0 auto}
+.layers .lh{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;font-weight:800;color:var(--navy);font-size:14px;cursor:pointer;background:#f7fafc;border-bottom:1px solid var(--line)}
+.layers .lb{padding:8px 10px 10px}
+.layers.min .lb{display:none}
+.lyr{display:flex;align-items:center;gap:10px;padding:5px 6px;line-height:1.3;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink);user-select:none}
+.lyr:hover{background:var(--bg)}
+.lyr input{width:17px;height:17px;accent-color:var(--teal-d)}
+.lyr .sw{width:22px;height:14px;border-radius:4px;flex:0 0 auto}
+.tools{position:absolute;left:412px;top:12px;z-index:1000;display:flex;gap:8px}
+.tools button{background:#fff;border:0;border-radius:10px;padding:9px 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);font:inherit;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer}
+.tools button:hover{background:var(--bg)}
+.legend{margin-top:auto;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;font-size:12.5px;min-height:0;overflow:auto;flex:0 1 auto}
+.legend h5{font-size:11.5px;text-transform:uppercase;color:var(--muted);margin:8px 0 5px;letter-spacing:.5px}
+.legend h5:first-child{margin-top:0}
+.legend div{display:flex;align-items:center;gap:8px;margin:4px 0}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0004;flex:0 0 auto}
+.dot.dash{border:2px dashed var(--ai);background:#fff;box-shadow:none}
+.zone{width:22px;height:14px;border-radius:7px;flex:0 0 auto}
+.grad{height:10px;border-radius:5px;background:linear-gradient(90deg,rgb(49,104,196),rgb(70,170,220),rgb(80,190,120),rgb(240,200,60),rgb(240,130,40),rgb(200,30,40));width:100%}
+.gradl{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:2px}
+.detail{position:absolute;left:412px;top:60px;width:350px;max-width:calc(100% - 430px);max-height:calc(100% - 76px);overflow:auto;background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.25);z-index:1050;display:none}
+.detail.show{display:block;animation:pop .18s ease}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.detail .hd{padding:15px 17px;color:#fff;background:var(--navy)}
+.detail .hd.water{background:var(--teal-d)} .detail .hd.elec{background:var(--elec-d)} .detail .hd.ai{background:var(--ai)}
+.detail .hd h3{font-size:17px;margin-right:24px}
+.detail .hd small{opacity:.88}
+.detail .x{position:absolute;top:10px;right:12px;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+.detail .bd{padding:14px 17px;font-size:13.5px}
+.detail .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.detail .row span:first-child{color:var(--muted)}
+.detail .note{margin-top:10px;font-size:13px;background:var(--bg);padding:10px 11px;border-radius:10px}
+.detail .note.ai{background:#efe9fb;color:#4a2c91}
+.detail h6{font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:14px 0 6px}
+.bar{height:7px;background:#e6edf3;border-radius:5px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%}
+.fac{font-size:12.5px;display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.fac b{color:var(--ai)}
+.modal{position:fixed;inset:0;background:rgba(8,25,45,.55);display:none;align-items:center;justify-content:center;z-index:3000;padding:14px}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:18px;width:460px;max-width:100%;padding:22px;max-height:92vh;overflow:auto;animation:pop .2s ease}
+.modal h3{color:var(--navy);margin-bottom:12px;font-size:20px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:5px}
+.mk{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:13px;transition:transform .15s}
+.mk:hover{transform:scale(1.18)}
+.mk.ai{background:#fff!important;border:3px dashed var(--ai)}
+.mk.pulse{animation:pulse2 1.8s infinite}
+@keyframes pulse2{0%{box-shadow:0 0 0 0 rgba(214,52,44,.6)}100%{box-shadow:0 0 0 14px rgba(214,52,44,0)}}
+.tlab{font-size:11px;font-weight:800;color:#0a2540;background:rgba(255,255,255,.85);border-radius:8px;padding:1px 5px;white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.nbadge{background:var(--crit);color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;margin-left:4px}
+.subh{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:14px 0 8px}
+.notif{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;background:#fff;cursor:pointer}
+.notif.unread{border-left:5px solid var(--teal);background:#f1fbfb}
+.notif small{display:block;color:var(--muted);margin-top:3px}
+.listbtn{display:none}
+.picking #map{cursor:crosshair}
+@media(max-width:1060px){
+  aside{position:absolute;left:0;top:0;bottom:0;width:100%;max-width:390px;transform:translateX(-100%);transition:transform .25s;box-shadow:var(--shadow-h)}
+  aside.open{transform:none}
+  .listbtn{display:inline-block}
+  .tools{left:12px}
+  .detail{left:10px;right:10px;width:auto;max-width:none;top:auto;bottom:10px;max-height:60%}
+  .legend{display:none}
+  .rcol{top:60px;width:225px;bottom:auto}
+}
+</style>
+</head>
+<body>
+<script>APSite.header('carte')</script>
+<div class="banner" id="banner">Chargement des données…</div>
+<main class="mapmain">
+  <aside id="aside">
+    <div class="stats">
+      <div class="stat"><b id="sA">0</b><small>Actifs</small></div>
+      <div class="stat e"><b id="sE">0</b><small>Électricité</small></div>
+      <div class="stat"><b id="sW">0</b><small>Eau</small></div>
+      <div class="stat s"><b id="sS">0</b><small>Programmées</small></div>
+    </div>
+    <div class="tabs">
+      <button class="active" data-tab="list" onclick="switchTab('list')">Incidents</button>
+      <button data-tab="sched" onclick="switchTab('sched')">Programmées</button>
+      <button data-tab="filters" onclick="switchTab('filters')">Filtres</button>
+      <button data-tab="mine" id="mineTab" style="display:none" onclick="switchTab('mine')">Mes alertes <span id="nBadge" class="nbadge" style="display:none"></span></button>
+    </div>
+    <div class="panel" id="p-mine"><div id="notifList"></div><h5 class="subh">Mes signalements</h5><div id="myReports"></div></div>
+    <div class="panel active" id="p-list">
+      <input class="search" id="q" type="text" placeholder="Rechercher (ville, gouvernorat, mot-clé)…" aria-label="Rechercher">
+      <div class="chips" id="typeChips"></div>
+      <div id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    </div>
+    <div class="panel" id="p-sched"><div id="schedList"></div></div>
+    <div class="panel" id="p-filters">
+      <div class="field"><label for="fNet">Réseau</label>
+        <select id="fNet"><option value="all">Tous</option><option value="elec">Électricité (STEG)</option><option value="water">Eau (SONEDE)</option></select></div>
+      <div class="field"><label for="fGov">Gouvernorat</label><select id="fGov"></select></div>
+      <div class="field"><label for="fSrc">Nature de l'information</label>
+        <select id="fSrc"><option value="all">Toutes</option><option value="official">Annonce officielle</option><option value="confirmed">Confirmé par l'organisme</option><option value="citizen">Signalé par des citoyens</option><option value="ai">Prévision IA (expérimental)</option></select></div>
+      <div class="field"><label for="fDate">Période</label>
+        <select id="fDate"><option value="all">Toute période</option><option value="24">Dernières 24 h</option><option value="72">Dernières 72 h</option></select></div>
+      <button class="btn line sm" onclick="resetFilters()">Réinitialiser</button>
+    </div>
+  </aside>
+  <div id="map"></div>
+  <div class="tools">
+    <button class="listbtn" onclick="aside.classList.toggle('open')">☰ Liste</button>
+    <button onclick="locate()">📍 Ma position</button>
+    <button onclick="map.flyTo([34.2,9.6],6)">🇹🇳 Vue nationale</button>
+  </div>
+  <div class="rcol">
+  <div class="layers" id="layers">
+    <div class="lh" onclick="layers.classList.toggle('min')"><span>Couches de la carte</span><span>▾</span></div>
+    <div class="lb" id="layerBox"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  </div>
+  <div class="detail" id="detail"></div>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <h3 id="mTitle">Signaler un incident</h3>
+    <div class="field"><label for="rNet">Type de réseau</label>
+      <select id="rNet"><option value="elec">⚡ Coupure d'électricité</option><option value="water">💧 Coupure d'eau</option><option value="leak">💧 Fuite d'eau</option></select></div>
+    <div class="field"><label for="rDesc">Description</label><textarea id="rDesc" placeholder="Que constatez-vous ? Depuis quand ?"></textarea></div>
+    <div class="field"><label>Localisation</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line sm" type="button" onclick="pickLocation()">📍 Choisir sur la carte</button>
+      <button class="btn line sm" type="button" onclick="useGps()">Utiliser ma position GPS</button></div>
+      <div class="hint" id="rLoc">Aucune position choisie.</div></div>
+    <div class="acts"><button class="btn line sm" onclick="closeReport()">Annuler</button><button class="btn sm" onclick="submitReport()">Envoyer</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script>
+const {GOV, SRC, LEVEL, NET, H} = APData;
+const esc = AP.esc, ago = AP.ago, toast = AP.toast;
+const P = new URLSearchParams(location.search);
+let incidents = [], scheduled = [], online = false, wx = {data: {}, simulated: true}, risks = [];
+
+const state = {net: "all", gov: "all", src: "all", date: "all", q: "", types: new Set(["elec", "water"])};
+/* Couches : on mémorise le choix de l'utilisateur pour les visites suivantes */
+const LAYERS = [
+  ["zones", "Zones touchées (coupures)", "linear-gradient(90deg,#f2a10088,#0fb5ba88)", true],
+  ["sched", "Zones d'interruptions programmées", "repeating-linear-gradient(45deg,#3b7bd6aa 0 4px,#3b7bd633 4px 8px)", true],
+  ["temp", "Carte thermique (température)", "linear-gradient(90deg,rgb(70,170,220),rgb(240,200,60),rgb(200,30,40))", false],
+  ["heat", "Densité des incidents (heatmap)", "linear-gradient(90deg,#3b7bd6,#3ddc84,#f0c000,#d6342c)", false],
+  ["risk", "Zones à risque AquaPulse AI", "repeating-linear-gradient(90deg,#7a4fd6 0 5px,#efe9fb 5px 8px)", false],
+  ["markers", "Marqueurs d'incidents", "#0a2540", true],
+  ["cluster", "Regrouper les marqueurs proches", "#5f7184", true]
+];
+let on = {};
+try { on = JSON.parse(localStorage.getItem("ap_layers") || "{}"); } catch (e) {}
+LAYERS.forEach(([k, , , d]) => { if (on[k] === undefined) on[k] = d; });
+if (P.get("layer")) P.get("layer").split(",").forEach(k => on[k] = true);
+const saveLayers = () => { try { localStorage.setItem("ap_layers", JSON.stringify(on)); } catch (e) {} };
+
+/* ===== Carte ===== */
+const map = L.map("map", {zoomControl: true, preferCanvas: false}).setView([34.2, 9.6], 6);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution: "© OpenStreetMap", maxZoom: 18}).addTo(map);
+map.createPane("temp").style.zIndex = 350;
+map.createPane("risk").style.zIndex = 360;
+map.createPane("zones").style.zIndex = 380;
+const G = {
+  zones: L.layerGroup(), sched: L.layerGroup(), temp: L.layerGroup(), risk: L.layerGroup(),
+  cluster: L.markerClusterGroup({maxClusterRadius: 45, showCoverageOnHover: false}), plain: L.layerGroup()
+};
+let heat = null, picking = false, pickedLatLng = null;
+
+function icon(i) {
+  const col = i.src === "ai" ? "#fff" : (i.net === "elec" ? "var(--elec)" : "var(--water)");
+  const ring = i.src === "ai" ? "" : `box-shadow:0 0 0 3px ${LEVEL[i.level][1]}66,0 1px 6px rgba(0,0,0,.45)`;
+  return L.divIcon({className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+    html: `<div class="mk ${i.src === "ai" ? "ai" : ""} ${i.level === "high" && i.src !== "ai" ? "pulse" : ""}" style="background:${col};${ring}">${i.net === "elec" ? "⚡" : "💧"}</div>`});
+}
+function visible() {
+  const lim = state.date === "all" ? Infinity : +state.date * H, q = state.q.trim().toLowerCase();
+  return incidents.filter(i =>
+    (state.net === "all" || i.net === state.net) && state.types.has(i.net) &&
+    (state.gov === "all" || i.gov === state.gov) && (state.src === "all" || i.src === state.src) &&
+    Date.now() - i.t <= lim && (!q || (i.place + " " + i.gov + " " + i.kind + " " + i.desc).toLowerCase().includes(q)));
+}
+const netOk = n => (state.net === "all" || state.net === n) && state.types.has(n);
+
+/* Rayon de la zone touchée : proportionnel à la racine du nombre d'utilisateurs concernés,
+   borné (400 m à 5 km) pour ne jamais déclarer toute une délégation touchée sur 2 signalements. */
+const zoneRadius = i => Math.max(400, Math.min(5000, 260 * Math.sqrt(Math.max(1, i.users))));
+const zoneStyle = i => {
+  const c = i.net === "elec" ? "#f2a100" : "#0fb5ba";
+  const op = {low: .16, mid: .24, high: .32}[i.level];
+  return i.src === "citizen"
+    ? {pane: "zones", color: c, weight: 2, dashArray: "6 6", fillColor: c, fillOpacity: op * .7}
+    : {pane: "zones", color: i.level === "high" ? "#d6342c" : c, weight: 2, fillColor: c, fillOpacity: op};
+};
+
+function drawIncidents(data) {
+  G.zones.clearLayers(); G.cluster.clearLayers(); G.plain.clearLayers();
+  data.forEach(i => {
+    if (i.src !== "ai") {
+      const z = L.circle([i.lat, i.lng], Object.assign({radius: zoneRadius(i)}, zoneStyle(i)));
+      z.bindTooltip(`<b>${esc(i.kind)}</b><br>${esc(i.place)} · zone ${i.src === "citizen" ? "estimée (non confirmée)" : "touchée"}`, {sticky: true});
+      z.on("click", () => openDetail(i.id));
+      G.zones.addLayer(z);
+    }
+    const m = L.marker([i.lat, i.lng], {icon: icon(i), title: i.kind, keyboard: true});
+    m.on("click", () => openDetail(i.id));
+    (on.cluster ? G.cluster : G.plain).addLayer(m);
+  });
+  if (heat) { map.removeLayer(heat); heat = null; }
+  if (on.heat) {
+    const w = {low: .35, mid: .65, high: 1};
+    heat = L.heatLayer(data.filter(i => i.src !== "ai").map(i => [i.lat, i.lng, w[i.level]]), {radius: 34, blur: 26, maxZoom: 9}).addTo(map);
+  }
+}
+function drawScheduled() {
+  G.sched.clearLayers();
+  const soon = Date.now() + 7 * 24 * H;
+  scheduled.filter(s => netOk(s.net) && (state.gov === "all" || s.gov === state.gov) && s.starts_at <= soon).forEach(s => {
+    const z = L.circle([s.lat, s.lng], {pane: "zones", radius: 1800, color: "#3b7bd6", weight: 2, dashArray: "3 6", fillColor: "#3b7bd6", fillOpacity: .18});
+    z.bindTooltip(`<b>${s.net === "elec" ? "⚡" : "💧"} Interruption programmée</b><br>${esc(s.place)}, ${esc(s.gov)}<br>${APSite.schedRange(s)}`, {sticky: true});
+    G.sched.addLayer(z);
+  });
+}
+function drawTemp() {
+  G.temp.clearLayers();
+  for (const [g, ll] of Object.entries(GOV)) {
+    const w = wx.data[g]; if (!w) continue;
+    const t = w.tmax ?? w.temp, c = APAI.tempColor(t);
+    G.temp.addLayer(L.circle(ll, {pane: "temp", radius: 34000, stroke: false, fillColor: c, fillOpacity: .36, interactive: false}));
+    G.temp.addLayer(L.marker(ll, {pane: "temp", interactive: true, icon: L.divIcon({className: "", iconSize: [64, 18], iconAnchor: [32, 9],
+      html: `<div class="tlab">${APAI.WICON(w.code)} ${Math.round(t)}°</div>`})})
+      .bindTooltip(`<b>${g}</b><br>${APAI.WMO(w.code)} · max ${Math.round(w.tmax ?? w.temp)} °C · rafales ${Math.round(w.gust || 0)} km/h${w.simulated ? "<br><i>Météo simulée</i>" : ""}`));
+  }
+}
+function drawRisk() {
+  G.risk.clearLayers();
+  const byGov = {};
+  risks.filter(r => netOk(r.net)).forEach(r => { if (!byGov[r.gov] || byGov[r.gov].score < r.score) byGov[r.gov] = r; });
+  Object.values(byGov).filter(r => r.score >= 35).forEach(r => {
+    const z = L.circle(GOV[r.gov], {pane: "risk", radius: 16000 + r.score * 180, color: "#7a4fd6", weight: 2, dashArray: "8 6",
+      fillColor: r.level === "high" ? "#7a4fd6" : "#a78bea", fillOpacity: r.level === "high" ? .26 : .16});
+    z.bindTooltip(`<b>Zone à risque (prévision IA)</b><br>${r.gov} · ${r.net === "elec" ? "électricité" : "eau"} · indice ${r.score}/100<br>${esc(r.factors[0] ? r.factors[0].detail : "")}<br><i>Non confirmé, ce n'est pas un incident réel.</i>`, {sticky: true});
+    G.risk.addLayer(z);
+  });
+}
+function applyLayers() {
+  const show = (lyr, v) => { if (v && !map.hasLayer(lyr)) map.addLayer(lyr); if (!v && map.hasLayer(lyr)) map.removeLayer(lyr); };
+  show(G.zones, on.zones); show(G.sched, on.sched); show(G.temp, on.temp); show(G.risk, on.risk);
+  show(G.cluster, on.markers && on.cluster); show(G.plain, on.markers && !on.cluster);
+  legend();
+}
+
+function render() {
+  const data = visible();
+  drawIncidents(data); drawScheduled(); applyLayers();
+  const el = document.getElementById("list");
+  el.innerHTML = data.length ? data.slice().sort((a, b) => b.t - a.t).map(i => `
+    <div class="item ${i.net === "water" ? "water" : ""} ${i.src === "ai" ? "ai" : ""}" tabindex="0" onclick="focusInc(${i.id})" onkeydown="if(event.key==='Enter')focusInc(${i.id})">
+      <h4>${i.net === "elec" ? "⚡" : "💧"} ${esc(i.kind)}</h4>
+      <p>${esc(i.place)}, ${esc(i.gov)} · ${ago(i.t)}</p>
+      <span class="tag t-${i.src}">${SRC[i.src]}</span><span class="tag" style="background:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</span>
+    </div>`).join("") : '<div class="empty">Aucun incident ne correspond à ces filtres.</div>';
+  const act = incidents.filter(APData.isActive);
+  APSite.count(sA, act.length); APSite.count(sE, act.filter(i => i.net === "elec").length);
+  APSite.count(sW, act.filter(i => i.net === "water").length); APSite.count(sS, scheduled.length);
+}
+
+function legend() {
+  let h = "<h5>Incidents</h5>" +
+    '<div><span class="dot" style="background:var(--elec)"></span>Électricité (STEG)</div>' +
+    '<div><span class="dot" style="background:var(--water)"></span>Eau (SONEDE)</div>' +
+    '<div><span class="dot dash"></span>Prévision IA (non confirmée)</div>';
+  if (on.zones) h += "<h5>Zones touchées</h5>" +
+    '<div><span class="zone" style="background:#f2a10055;border:2px solid #f2a100"></span>Coupure confirmée / officielle</div>' +
+    '<div><span class="zone" style="background:#0fb5ba33;border:2px dashed #0fb5ba"></span>Zone estimée (citoyens)</div>' +
+    '<div><span class="zone" style="background:#0fb5ba55;border:2px solid #d6342c"></span>Niveau élevé</div>' +
+    '<div class="hint" style="display:block">Taille du cercle selon le nombre d\'utilisateurs concernés.</div>';
+  if (on.sched) h += '<h5>Programmées</h5><div><span class="zone" style="background:#3b7bd633;border:2px dashed #3b7bd6"></span>Interruption dans les 7 jours</div>';
+  if (on.temp) h += `<h5>Température max. ${wx.simulated ? "(simulée)" : "du jour"}</h5><div class="grad"></div><div class="gradl"><span>0°</span><span>18°</span><span>32°</span><span>40°+</span></div>`;
+  if (on.heat) h += '<h5>Densité</h5><div class="grad" style="background:linear-gradient(90deg,#3b7bd6,#3ddc84,#f0c000,#d6342c)"></div><div class="gradl"><span>Faible</span><span>Forte</span></div>';
+  if (on.risk) h += '<h5>Risque IA</h5><div><span class="zone" style="background:#a78bea33;border:2px dashed #7a4fd6"></span>Indice modéré (35–59)</div><div><span class="zone" style="background:#7a4fd655;border:2px dashed #7a4fd6"></span>Indice élevé (60+)</div>';
+  h += '<h5>Niveau de perturbation</h5><div><span class="dot" style="background:var(--ok)"></span>Faible</div><div><span class="dot" style="background:var(--warn)"></span>Modéré</div><div><span class="dot" style="background:var(--crit)"></span>Élevé</div>';
+  document.getElementById("legend").innerHTML = h;
+}
+
+function layerBox() {
+  document.getElementById("layerBox").innerHTML = LAYERS.map(([k, l, sw]) => `
+    <label class="lyr"><input type="checkbox" data-k="${k}" ${on[k] ? "checked" : ""}><span class="sw" style="background:${sw}"></span>${l}</label>`).join("");
+  document.querySelectorAll("#layerBox input").forEach(c => c.onchange = () => {
+    on[c.dataset.k] = c.checked; saveLayers();
+    if (c.dataset.k === "temp" && c.checked && !Object.keys(wx.data).length) loadWeather();
+    render();
+  });
+}
+
+function focusInc(id) {
+  const i = incidents.find(x => x.id === id); if (!i) return;
+  map.flyTo([i.lat, i.lng], 12, {duration: .8}); openDetail(id); aside.classList.remove("open");
+}
+function wxBlock(g) {
+  const w = wx.data[g]; if (!w) return '<div class="muted" style="font-size:12.5px">Météo en cours de chargement…</div>';
+  return `<div class="wx"><span style="font-size:28px">${APAI.WICON(w.code)}</span><span class="t">${Math.round(w.temp)}°</span>
+    <span>${APAI.WMO(w.code)}<br><span class="muted" style="font-size:12.5px">max ${Math.round(w.tmax ?? w.temp)}° · min ${Math.round(w.tmin ?? w.temp)}° · rafales ${Math.round(w.gust || 0)} km/h · pluie ${Math.round(w.rain || 0)} mm</span></span></div>
+    ${w.simulated ? '<div class="hint">Météo simulée : l\'API Open-Meteo n\'a pas répondu.</div>' : '<div class="hint">Source : Open-Meteo</div>'}`;
+}
+function riskBlock(g, net) {
+  const r = risks.find(x => x.gov === g && x.net === net); if (!r) return "";
+  const col = LEVEL[r.level][1];
+  return `<h6>Indice de risque AquaPulse AI · ${g}</h6>
+    <div class="row" style="display:block;border:0"><b style="color:${col}">${r.score}/100 · ${LEVEL[r.level][0]}</b><div class="bar"><i style="width:${r.score}%;background:${col}"></i></div></div>
+    ${r.factors.slice(0, 4).map(f => `<div class="fac"><span>${esc(f.detail)}</span><b>+${f.pts}</b></div>`).join("") || '<div class="fac"><span>Aucun facteur aggravant</span></div>'}
+    <div class="hint">Indice expliqué, pas une probabilité. <a href="${APSite.href("/ia")}">Comment est-il calculé ?</a></div>`;
+}
+function openDetail(id) {
+  const i = incidents.find(x => x.id === id); if (!i) return;
+  const d = document.getElementById("detail");
+  d.dataset.id = id;
+  d.innerHTML = `
+   <div class="hd ${i.src === "ai" ? "ai" : i.net === "water" ? "water" : "elec"}"><button class="x" onclick="closeDetail()" aria-label="Fermer">×</button>
+     <h3>${esc(i.kind)}</h3><small>${NET[i.net]} · ${esc(i.place)}, ${esc(i.gov)}</small></div>
+   <div class="bd">
+     <div class="row"><span>Nature</span><b>${SRC[i.src]}</b></div>
+     <div class="row"><span>Niveau</span><b style="color:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</b></div>
+     <div class="row"><span>Statut</span><b>${esc(i.status)}</b></div>
+     <div class="row"><span>${i.src === "ai" ? "Fenêtre" : "Délai estimé"}</span><b>${esc(i.eta)}</b></div>
+     ${i.src !== "ai" ? `<div class="row"><span>Utilisateurs concernés</span><b>${i.users}</b></div>
+       <div class="row"><span>Zone estimée</span><b>≈ ${(zoneRadius(i) / 1000).toFixed(1)} km de rayon</b></div>` : ""}
+     ${i.prob ? `<div class="row" style="display:block"><span>Indice estimé</span><b> ${i.prob}/100</b><div class="bar"><i style="width:${i.prob}%;background:var(--ai)"></i></div></div>` : ""}
+     ${i.approx ? `<div class="row"><span>Position</span><b>Approximative (≈ 500 m, vie privée)</b></div>` : ""}
+     <div class="row"><span>Publié</span><b>${ago(i.t)}</b></div>
+     <div class="note ${i.src === "ai" ? "ai" : ""}">${esc(i.desc)}${i.src === "ai" ? "<br><b>Prévision expérimentale : ce n'est pas un événement réel ni confirmé.</b>" : ""}${i.src === "citizen" ? "<br><i>Information non confirmée par l'organisme.</i>" : ""}</div>
+     <h6>Météo · ${esc(i.gov)}</h6>${wxBlock(i.gov)}
+     ${riskBlock(i.gov, i.net)}
+   </div>`;
+  d.classList.add("show");
+}
+function closeDetail() { detail.classList.remove("show"); delete detail.dataset.id; }
+
+/* ===== Interruptions programmées ===== */
+function renderSched() {
+  schedList.innerHTML = !scheduled.length ? '<div class="empty">Aucune interruption programmée.</div>' : scheduled.map(s => `
+   <div class="item ${s.net === "water" ? "water" : ""}" tabindex="0" onclick="map.flyTo([${s.lat},${s.lng}],12)">
+     <h4>${s.net === "elec" ? "⚡" : "💧"} ${esc(s.place)}, ${esc(s.gov)}</h4>
+     <p>${APSite.schedRange(s)}</p><p>${esc(s.why)}</p>
+     <span class="tag t-scheduled">Programmée · officielle</span>
+   </div>`).join("");
+}
+
+/* ===== Filtres / interactions ===== */
+function switchTab(t) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "p-" + t));
+}
+function resetFilters() {
+  state.net = state.gov = state.src = state.date = "all"; fNet.value = fGov.value = fSrc.value = fDate.value = "all";
+  q.value = ""; state.q = ""; state.types = new Set(["elec", "water"]); chips(); drawRisk(); render();
+}
+function chips() {
+  typeChips.innerHTML = [["elec", "⚡ Électricité"], ["water", "💧 Eau"]].map(([k, l]) =>
+    `<button class="chip ${state.types.has(k) ? "on" : ""}" onclick="toggleType('${k}')">${l}</button>`).join("");
+}
+function toggleType(k) { state.types.has(k) ? state.types.delete(k) : state.types.add(k); chips(); drawRisk(); render(); }
+fNet.onchange = () => { state.net = fNet.value; drawRisk(); render(); };
+fSrc.onchange = () => { state.src = fSrc.value; render(); };
+fDate.onchange = () => { state.date = fDate.value; render(); };
+fGov.innerHTML = '<option value="all">Toute la Tunisie</option>' + Object.keys(GOV).sort((a, b) => a.localeCompare(b, "fr")).map(g => `<option>${g}</option>`).join("");
+fGov.onchange = () => { state.gov = fGov.value; map.flyTo(state.gov !== "all" ? GOV[state.gov] : [34.2, 9.6], state.gov !== "all" ? 10 : 6); render(); };
+let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { state.q = q.value; render(); }, 150); };
+function locate() { map.locate({setView: true, maxZoom: 12}); map.once("locationerror", () => toast("Position indisponible.")); }
+
+/* ===== Signalement ===== */
+function openReport() {
+  if (online) {
+    const s = AP.session();
+    if (!s) { location.href = APSite.href("/login?next=" + encodeURIComponent("/carte?report=1")); return; }
+    if (s.user.role !== "citizen") { toast("Les agents publient depuis leur espace dédié (« Mon espace »)."); return; }
+  }
+  modal.classList.add("show"); rNet.focus();
+}
+function closeReport() { modal.classList.remove("show"); picking = false; document.body.classList.remove("picking"); }
+function pickLocation() { modal.classList.remove("show"); picking = true; document.body.classList.add("picking"); toast("Cliquez sur la carte pour choisir l'emplacement"); }
+function useGps() {
+  if (!navigator.geolocation) { toast("GPS indisponible."); return; }
+  navigator.geolocation.getCurrentPosition(p => { pickedLatLng = [p.coords.latitude, p.coords.longitude]; rLoc.textContent = "Position GPS : " + pickedLatLng.map(v => v.toFixed(4)).join(", "); }, () => toast("GPS indisponible."));
+}
+map.on("click", e => {
+  if (!picking) return; picking = false; document.body.classList.remove("picking");
+  pickedLatLng = [e.latlng.lat, e.latlng.lng];
+  rLoc.textContent = "Position choisie : " + pickedLatLng.map(v => v.toFixed(4)).join(", "); modal.classList.add("show");
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeReport(); closeDetail(); } });
+async function submitReport() {
+  if (!pickedLatLng) { toast("Choisissez d'abord une position."); return; }
+  const type = rNet.value, ll = pickedLatLng;
+  if (online) {
+    try {
+      const res = await AP.api("/api/reports", {method: "POST", body: {type, description: rDesc.value.trim(), lat: ll[0], lng: ll[1]}});
+      closeReport(); map.flyTo(ll, 12); APData.invalidate(); await loadData(true);
+      toast(res.merged ? "Votre signalement a été ajouté à un incident déjà signalé à proximité." : "Signalement enregistré. Il reste « non confirmé » jusqu'à vérification.");
+    } catch (e) {
+      if (e.status === 401) { toast("Session expirée : reconnectez-vous."); setTimeout(() => location.href = APSite.href("/login?next=/carte"), 1200); }
+      else toast(e.status === 429 ? "Trop de signalements envoyés. Réessayez plus tard." : e.message, true);
+      return;
+    }
+  } else {
+    incidents.push({id: Date.now(), net: type === "elec" ? "elec" : "water", kind: type === "elec" ? "Coupure d'électricité" : type === "leak" ? "Fuite d'eau" : "Coupure d'eau",
+      src: "citizen", gov: APData.nearestGov(ll[0], ll[1]), place: "Signalement citoyen", lat: ll[0], lng: ll[1], level: "low", users: 1,
+      eta: "Non estimé", status: "En attente de vérification", desc: rDesc.value || "Aucune description.", t: Date.now()});
+    render(); closeReport(); map.flyTo(ll, 12);
+    toast("Mode hors ligne : signalement affiché localement seulement (non enregistré).");
+  }
+  rDesc.value = ""; pickedLatLng = null; rLoc.textContent = "Aucune position choisie.";
+}
+
+/* ===== Données ===== */
+let first = true;
+async function loadData(fresh) {
+  const d = await APData.load({fresh: fresh || !first});
+  incidents = d.incidents; scheduled = d.scheduled; online = d.online;
+  risks = APAI.assessAll(GOV, wx.data, incidents);
+  renderSched(); drawRisk(); render(); banner();
+  if (detail.dataset.id) openDetail(+detail.dataset.id);
+  if (first) {
+    first = false;
+    if (P.get("net")) { state.net = P.get("net"); fNet.value = state.net; drawRisk(); render(); }
+    if (P.get("gov") && GOV[P.get("gov")]) { state.gov = P.get("gov"); fGov.value = state.gov; map.setView(GOV[state.gov], 10); render(); }
+    if (P.get("focus")) focusInc(+P.get("focus"));
+    if (P.get("report")) openReport();
+    if (online) loadAccount();
+    if (d.at && Date.now() - d.at > 2000) loadData(true);   // données du cache : on rafraîchit en arrière-plan
+  }
+}
+async function loadWeather() {
+  wx = await APAI.weather(GOV);
+  risks = APAI.assessAll(GOV, wx.data, incidents);
+  drawTemp(); drawRisk(); applyLayers();
+  if (detail.dataset.id) openDetail(+detail.dataset.id);
+}
+function banner() {
+  const b = document.getElementById("banner");
+  b.className = "banner" + (online ? " ok" : "");
+  b.innerHTML = online
+    ? "Données enregistrées sur le serveur et mises à jour en temps réel. Les prévisions IA sont expérimentales et ne constituent jamais un événement réel ou confirmé."
+    : "<b>Mode hors ligne</b> : données de démonstration locales, aucun signalement n'est enregistré. Lancez le serveur pour activer l'enregistrement et le temps réel.";
+  APSite.live(online);
+}
+
+/* ===== Compte : notifications et signalements du citoyen ===== */
+async function loadAccount() {
+  const s = AP.session();
+  if (!s || s.user.role !== "citizen") return;
+  mineTab.style.display = "";
+  try {
+    const [n, r] = await Promise.all([AP.api("/api/me/notifications"), AP.api("/api/me/reports")]);
+    const unread = n.filter(x => !x.read).length;
+    nBadge.style.display = unread ? "inline" : "none"; nBadge.textContent = unread;
+    notifList.innerHTML = (unread ? '<button class="btn line sm" style="margin-bottom:10px" onclick="readAll()">Tout marquer comme lu</button>' : "") +
+      (n.length ? n.map(x => `<div class="notif ${x.read ? "" : "unread"}" onclick="openMine(${x.incident_id || 0})">${esc(x.message)}<small>${ago(x.created_at)}</small></div>`).join("")
+        : '<div class="empty">Aucune notification pour le moment.</div>');
+    myReports.innerHTML = r.length ? r.map(i => `<div class="item ${i.net === "water" ? "water" : ""}" onclick="focusInc(${i.id})">
+      <h4>${esc(i.kind)}</h4><p>${esc(i.place)}, ${esc(i.gov)} · ${ago(i.t)}</p>
+      <span class="tag t-${i.src}">${SRC[i.src]}</span><span class="tag" style="background:#5f7184">${esc(i.status)}</span></div>`).join("")
+      : "<div class=\"empty\">Vous n'avez encore rien signalé.</div>";
+  } catch (e) {}
+}
+function openMine(id) { if (id && incidents.find(i => i.id === id)) focusInc(id); }
+async function readAll() { try { await AP.api("/api/me/notifications/read", {method: "POST"}); loadAccount(); } catch (e) {} }
+
+const aside = document.getElementById("aside"), layers = document.getElementById("layers");
+chips(); layerBox(); legend();
+loadData();
+loadWeather();                                // météo : température, fiches et zones à risque
+APSite.realtime(() => { loadData(true); loadAccount(); });
+setInterval(() => { if (!document.hidden) loadData(true); }, 30000);   // secours si le WebSocket est coupé
+</script>
+</body>
+</html>

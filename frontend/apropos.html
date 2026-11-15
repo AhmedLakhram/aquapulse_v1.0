@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>À propos — AquaPulse TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/site.js"></script>
+<style>
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}
+.faq summary{font-weight:700;color:var(--navy);cursor:pointer;font-size:16px}
+.faq p{color:var(--muted);margin-top:10px}
+.lim li{margin:8px 0 8px 20px;color:var(--muted)}
+</style>
+</head>
+<body>
+<script>APSite.header('about')</script>
+<div class="page">
+<section class="hero sm"><div class="orb" style="width:520px;height:520px;right:-120px;top:-160px"></div><div class="wrap">
+  <div class="crumbs"><a href="/">Accueil</a> › À propos</div>
+  <span class="eyebrow" style="color:#7fe7ea">Le projet</span>
+  <h1>Une information fiable sur les <em>coupures</em>, pour tous</h1>
+  <p class="lead">AquaPulse TN relie les citoyens et les équipes de terrain pour savoir où ça coupe, pourquoi et jusqu'à quand.</p>
+</div><svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C240 120 480 20 720 60 C960 100 1200 30 1440 70 V120 H0Z" fill="#f5f8fb"/></svg></section>
+
+<section class="sec"><div class="wrap">
+  <div class="cards">
+    <div class="card reveal"><div class="ic">🎯</div><h3>Mission</h3><p>Réduire l'incertitude pendant une coupure : une seule carte nationale, mise à jour en direct, avec la source de chaque information.</p></div>
+    <div class="card reveal"><div class="ic">🤝</div><h3>Citoyens et agents</h3><p>Les citoyens signalent, les agents STEG et SONEDE confirment et publient. Personne ne peut confirmer un incident hors de son réseau.</p></div>
+    <div class="card reveal"><div class="ic">🔍</div><h3>Transparence</h3><p>Prévisions IA toujours séparées des faits, zones estimées en pointillés, règles de calcul publiques.</p></div>
+  </div>
+</div></section>
+
+<section class="sec alt"><div class="wrap split" style="align-items:start">
+  <div><span class="eyebrow">Comptes</span><h2 class="t">Qui peut faire quoi</h2>
+    <div class="steps mt">
+      <div class="step"><div><b>Citoyen</b><span>Inscription libre et immédiate. Signale, suit ses signalements, reçoit des notifications.</span></div></div>
+      <div class="step"><div><b>Agent STEG ou SONEDE</b><span>Demande avec matricule professionnel. Compte actif seulement après validation par l'administrateur, limité à son réseau et à ses gouvernorats.</span></div></div>
+      <div class="step"><div><b>Administrateur</b><span>Valide ou refuse les demandes, suspend les comptes, consulte le journal d'audit.</span></div></div>
+    </div></div>
+  <div><span class="eyebrow">Questions</span><h2 class="t">Questions fréquentes</h2>
+    <div class="faq mt">
+      <details><summary>Pourquoi mon signalement reste « non confirmé » ?</summary><p>Seul un agent de l'organisme concerné peut le confirmer après vérification. C'est volontaire : la carte ne doit pas présenter une rumeur comme un fait.</p></details>
+      <details><summary>Comment la zone touchée est-elle dessinée ?</summary><p>Par un cercle autour de l'incident, dont la taille dépend du nombre d'utilisateurs concernés, entre 400 m et 5 km. Pour un signalement citoyen, la zone est une estimation en pointillés.</p></details>
+      <details><summary>L'indice IA est-il une probabilité ?</summary><p>Non. C'est un score de 0 à 100 obtenu par des règles pondérées à partir de la météo et des incidents en cours. Le détail est sur la page AquaPulse AI.</p></details>
+      <details><summary>Les partenaires affichés sont-ils officiels ?</summary><p>Non. Ce sont des organismes avec lesquels une collaboration est envisagée. Aucun accord n'existe à ce jour.</p></details>
+    </div></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow">Honnêteté</span><h2 class="t">Limites actuelles</h2>
+  <ul class="lim">
+    <li>Les incidents affichés au premier démarrage sont des données de démonstration.</li>
+    <li>Le matricule des agents est vérifié sur son format seulement : l'administrateur doit le contrôler avant validation.</li>
+    <li>Pas encore d'envoi de photos, de notification sur téléphone, ni de vérification de l'adresse e-mail.</li>
+    <li>La météo dépend d'Open-Meteo. Si le service ne répond pas, une météo simulée est affichée et signalée comme telle.</li>
+  </ul>
+</div></section>
+</div>
+<script>APSite.footer()</script>
+<script>APData.load().then(d => APSite.live(d.online))</script>
+</body>
+</html>

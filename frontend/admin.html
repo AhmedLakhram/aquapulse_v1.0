@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaPulse TN — Administration</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/common.css">
+<style>
+.dash{padding:16px;max-width:1300px;margin:0 auto}
+.rowacts{display:flex;gap:6px;flex-wrap:wrap}
+.rowacts .btn{padding:6px 10px;font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(8,25,45,.55);display:none;align-items:center;justify-content:center;z-index:3000;padding:14px}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:14px;width:520px;max-width:100%;padding:20px;max-height:92vh;overflow:auto}
+.modal h3{color:var(--navy);margin-bottom:6px}
+.govgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 10px;margin:8px 0;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.govgrid label{font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text);font-weight:400;margin:0;display:flex;gap:6px;align-items:center}
+.pending-n{background:var(--crit);color:#fff;border-radius:10px;font-size:11.5px;padding:1px 7px;margin-left:6px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <svg viewBox="-20 -20 40 40" role="img" aria-label="AquaPulse TN"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>
+    <span>Aqua<em>Pulse</em> TN</span>
+  </div>
+  <span class="badge">Administration</span>
+  <div class="spacer"></div>
+  <a class="toplink" href="/agent">Espace agent</a>
+  <a class="toplink" href="/">Carte publique</a>
+  <span class="who" id="who"></span>
+  <button class="btn ghost" onclick="AP.logout()">Déconnexion</button>
+</header>
+
+<main class="dash">
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <div class="tabs">
+      <button class="active" data-t="pending">Demandes agents <span class="pending-n" id="pn" style="display:none"></span></button>
+      <button data-t="users">Utilisateurs</button>
+      <button data-t="audit">Journal d'audit</button>
+    </div>
+
+    <div class="tp active" id="t-pending"><div class="tablewrap" id="pendingBox"></div></div>
+
+    <div class="tp" id="t-users">
+      <div class="chips" id="roleChips"></div>
+      <input class="search" id="uq" type="text" placeholder="Rechercher (nom, e-mail, matricule)…">
+      <div class="tablewrap" id="usersBox"></div>
+    </div>
+
+    <div class="tp" id="t-audit"><div class="tablewrap" id="auditBox"></div></div>
+  </div>
+</main>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="mTitle">Valider le compte</h3>
+    <p class="muted" id="mSub"></p>
+    <div class="field" style="margin-top:12px"><label>Périmètre géographique</label>
+      <p class="muted">Ne rien cocher = toute la Tunisie. Sinon l'agent ne verra et ne modifiera que ces gouvernorats.</p>
+      <div class="govgrid" id="govgrid"></div></div>
+    <div class="acts" style="justify-content:flex-end"><button class="btn sec" onclick="closeModal()">Annuler</button><button class="btn" id="mOk">Enregistrer</button></div>
+  </div>
+</div>
+
+<script src="/static/assets/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const {esc, fmt, toast} = AP;
+const ROLE = {citizen: 'Citoyen', steg: 'Agent STEG', sonede: 'Agent SONEDE', admin: 'Admin'};
+const STAT = {active: 'Actif', pending: 'En attente', rejected: 'Refusé', suspended: 'Suspendu'};
+let ME, USERS = [], ROLEF = 'all', GOVS = [];
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tp').forEach(p => p.classList.toggle('active', p.id === 't-' + b.dataset.t));
+  if (b.dataset.t === 'audit') loadAudit();
+});
+
+(async () => {
+  ME = await AP.guard(['admin']);
+  if (!ME) return;
+  $('who').textContent = ME.name;
+  GOVS = (await AP.api('/api/governorates', {auth: false})).map(g => g.name);
+  $('govgrid').innerHTML = GOVS.map(g => `<label><input type="checkbox" value="${esc(g)}"> ${esc(g)}</label>`).join('');
+  $('uq').oninput = renderUsers;
+  await refresh();
+})();
+
+async function refresh() {
+  try {
+    const [stats, users] = await Promise.all([AP.api('/api/admin/stats'), AP.api('/api/admin/users')]);
+    USERS = users; renderKpis(stats); renderPending(); renderRoleChips(); renderUsers();
+  } catch (e) { if (e.status === 401 || e.status === 403) return AP.logout(); toast(e.message, true); }
+}
+
+function renderKpis(s) {
+  $('kpis').innerHTML = [
+    ['Demandes à valider', s.pending_users, s.pending_users ? 'alert' : ''],
+    ['Citoyens', s.users.citizen, ''], ['Agents STEG', s.users.steg, ''], ['Agents SONEDE', s.users.sonede, ''],
+    ['Incidents ouverts', s.incidents.open, ''], ['Signalements non confirmés', s.incidents.unconfirmed_reports, ''],
+    ['Niveau élevé', s.incidents.high, s.incidents.high ? 'alert' : ''], ['Interruptions programmées', s.scheduled, ''],
+  ].map(([l, n, c]) => `<div class="kpi ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
+}
+
+function renderPending() {
+  const p = USERS.filter(u => u.status === 'pending');
+  $('pn').style.display = p.length ? 'inline' : 'none'; $('pn').textContent = p.length;
+  $('pendingBox').innerHTML = p.length ? `<table><tr><th>Demande</th><th>Organisme</th><th>Matricule</th><th>E-mail</th><th></th></tr>${p.map(u => `
+    <tr><td><b>${esc(u.name)}</b><br><span class="muted">${fmt(u.created_at)}</span></td>
+    <td><span class="tag t-${u.role}">${ROLE[u.role]}</span></td><td><code>${esc(u.matricule)}</code></td><td>${esc(u.email)}</td>
+    <td><div class="rowacts"><button class="btn" onclick="openApprove(${u.id})">Valider…</button>
+    <button class="btn danger" onclick="reject(${u.id})">Refuser</button></div></td></tr>`).join('')}</table>
+    <p class="muted" style="margin-top:10px">Vérifiez le matricule auprès de l'organisme avant de valider : le compte donne accès à la gestion des incidents.</p>`
+    : '<div class="empty">Aucune demande en attente.</div>';
+}
+
+function renderRoleChips() {
+  const roles = ['all', 'citizen', 'steg', 'sonede', 'rejected', 'suspended'];
+  const lbl = {all: 'Tous', citizen: 'Citoyens', steg: 'STEG', sonede: 'SONEDE', rejected: 'Refusés', suspended: 'Suspendus'};
+  $('roleChips').innerHTML = roles.map(r => `<span class="chip ${r === ROLEF ? 'on' : ''}" onclick="ROLEF='${r}';renderRoleChips();renderUsers()">${lbl[r]}</span>`).join('');
+}
+function renderUsers() {
+  const q = $('uq').value.trim().toLowerCase();
+  const list = USERS.filter(u => (ROLEF === 'all' || u.role === ROLEF || u.status === ROLEF) &&
+    (!q || (u.name + ' ' + u.email + ' ' + (u.matricule || '')).toLowerCase().includes(q)));
+  $('usersBox').innerHTML = list.length ? `<table><tr><th>Nom</th><th>Type</th><th>Statut</th><th>Matricule</th><th>Périmètre</th><th></th></tr>${list.map(u => `
+    <tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.email)}</span></td>
+    <td><span class="tag t-${u.role}">${ROLE[u.role]}</span></td><td><span class="tag t-${u.status}">${STAT[u.status]}</span></td>
+    <td>${u.matricule ? `<code>${esc(u.matricule)}</code>` : '—'}</td>
+    <td>${u.role === 'steg' || u.role === 'sonede' ? (u.govs.length ? esc(u.govs.join(', ')) : 'Toute la Tunisie') : '—'}</td>
+    <td><div class="rowacts">${actions(u)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Aucun utilisateur.</div>';
+}
+function actions(u) {
+  if (u.role === 'admin') return '<span class="muted">—</span>';
+  const a = [];
+  if (u.status === 'pending') a.push(`<button class="btn" onclick="openApprove(${u.id})">Valider…</button>`, `<button class="btn danger" onclick="reject(${u.id})">Refuser</button>`);
+  if (u.status === 'active') a.push(`<button class="btn danger" onclick="suspend(${u.id})">Suspendre</button>`);
+  if (u.status === 'active' && (u.role === 'steg' || u.role === 'sonede')) a.push(`<button class="btn sec" onclick="openPerimeter(${u.id})">Périmètre…</button>`);
+  if (u.status === 'suspended') a.push(`<button class="btn" onclick="reactivate(${u.id})">Réactiver</button>`);
+  return a.join('') || '<span class="muted">—</span>';
+}
+
+async function act(path, method, body, okMsg) {
+  try { await AP.api(path, {method, body}); toast(okMsg); await refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+function reject(id) {
+  const note = prompt('Motif du refus (facultatif) :'); if (note === null) return;
+  act(`/api/admin/users/${id}/reject`, 'POST', {note}, 'Demande refusée.');
+}
+function suspend(id) {
+  const note = prompt('Motif de la suspension (facultatif) :'); if (note === null) return;
+  act(`/api/admin/users/${id}/suspend`, 'POST', {note}, 'Compte suspendu : l\'accès est coupé immédiatement.');
+}
+function reactivate(id) { act(`/api/admin/users/${id}/reactivate`, 'POST', undefined, 'Compte réactivé.'); }
+
+/* Fenêtre de périmètre : sert à la validation ET à la modification */
+let modalMode = null, modalId = null;
+function setChecked(list) { document.querySelectorAll('#govgrid input').forEach(c => c.checked = list.includes(c.value)); }
+function openApprove(id) {
+  const u = USERS.find(x => x.id === id); modalMode = 'approve'; modalId = id; setChecked([]);
+  $('mTitle').textContent = 'Valider le compte agent';
+  $('mSub').textContent = `${u.name} · ${ROLE[u.role]} · matricule ${u.matricule}`;
+  $('mOk').textContent = 'Valider le compte'; $('modal').classList.add('show');
+}
+function openPerimeter(id) {
+  const u = USERS.find(x => x.id === id); modalMode = 'perimeter'; modalId = id; setChecked(u.govs);
+  $('mTitle').textContent = 'Périmètre géographique'; $('mSub').textContent = `${u.name} · ${ROLE[u.role]}`;
+  $('mOk').textContent = 'Enregistrer'; $('modal').classList.add('show');
+}
+function closeModal() { $('modal').classList.remove('show'); }
+$('mOk').onclick = async () => {
+  const govs = [...document.querySelectorAll('#govgrid input:checked')].map(c => c.value);
+  closeModal();
+  if (modalMode === 'approve') await act(`/api/admin/users/${modalId}/approve`, 'POST', {govs}, 'Compte agent validé.');
+  else await act(`/api/admin/users/${modalId}/govs`, 'PUT', {govs}, 'Périmètre mis à jour.');
+};
+
+const ACTIONS = {'agent.register': 'Demande de compte agent', 'agent.approve': 'Compte agent validé', 'agent.reject': 'Demande refusée',
+  'user.suspend': 'Compte suspendu', 'user.reactivate': 'Compte réactivé', 'agent.perimeter': 'Périmètre modifié',
+  'incident.create': 'Incident publié', 'incident.update': 'Incident modifié', 'scheduled.create': 'Interruption programmée'};
+async function loadAudit() {
+  try {
+    const log = await AP.api('/api/admin/audit');
+    $('auditBox').innerHTML = log.length ? `<table><tr><th>Date</th><th>Auteur</th><th>Action</th><th>Détail</th></tr>${log.map(e => `
+      <tr><td>${fmt(e.ts)}</td><td>${esc(e.username)}</td><td>${esc(ACTIONS[e.action] || e.action)}</td>
+      <td class="muted">${e.target ? '#' + esc(e.target) : ''} ${esc(e.detail || '')}</td></tr>`).join('')}</table>` : '<div class="empty">Journal vide.</div>';
+  } catch (e) { toast(e.message, true); }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+"""Espace administrateur : validation des comptes, utilisateurs, audit, statistiques."""
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from .. import db
+from ..deps import require
+from ..schemas import ApproveIn, ReviewIn
+
+router = APIRouter(prefix="/api/admin")
+admin_only = require("admin")
+
+
+def _target(c, uid: int, admin: dict):
+    t = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not t:
+        raise HTTPException(404, "Utilisateur introuvable")
+    if t["id"] == admin["id"] or t["role"] == "admin":
+        raise HTTPException(403, "Action impossible sur un compte administrateur")
+    return t
+
+
+def _set_status(c, admin, t, new_status: str, note: str, govs: list[str] | None, action: str):
+    sql = "UPDATE users SET status=?, reviewed_by=?, reviewed_at=?, review_note=?"
+    args = [new_status, admin["email"], db.now_ms(), note or None]
+    if govs is not None:
+        sql += ", govs=?"
+        args.append(",".join(govs))
+    c.execute(sql + " WHERE id=?", (*args, t["id"]))
+    db.audit(c, admin["email"], action, str(t["id"]), f"{t['email']} ({t['role']})" + (f" — {note}" if note else ""))
+    return db.row_to_user(c.execute("SELECT * FROM users WHERE id=?", (t["id"],)).fetchone())
+
+
+@router.get("/users")
+def list_users(status: Literal["active", "pending", "rejected", "suspended"] | None = None,
+               role: Literal["citizen", "steg", "sonede", "admin"] | None = None,
+               admin: dict = Depends(admin_only)):
+    sql, args = "SELECT * FROM users WHERE 1=1", []
+    if status:
+        sql += " AND status=?"
+        args.append(status)
+    if role:
+        sql += " AND role=?"
+        args.append(role)
+    sql += " ORDER BY created_at DESC LIMIT 500"
+    with db.conn() as c:
+        return [db.row_to_user(r) for r in c.execute(sql, args)]
+
+
+@router.post("/users/{uid}/approve")
+def approve(uid: int, body: ApproveIn, admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        if t["status"] != "pending" or t["role"] not in ("steg", "sonede"):
+            raise HTTPException(409, "Seules les demandes d'agents en attente peuvent être validées")
+        return _set_status(c, admin, t, "active", "", body.govs, "agent.approve")
+
+
+@router.post("/users/{uid}/reject")
+def reject(uid: int, body: ReviewIn, admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        if t["status"] != "pending":
+            raise HTTPException(409, "Seules les demandes en attente peuvent être refusées")
+        return _set_status(c, admin, t, "rejected", body.note, None, "agent.reject")
+
+
+@router.post("/users/{uid}/suspend")
+def suspend(uid: int, body: ReviewIn, admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        if t["status"] != "active":
+            raise HTTPException(409, "Seul un compte actif peut être suspendu")
+        return _set_status(c, admin, t, "suspended", body.note, None, "user.suspend")
+
+
+@router.post("/users/{uid}/reactivate")
+def reactivate(uid: int, admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        if t["status"] != "suspended":
+            raise HTTPException(409, "Seul un compte suspendu peut être réactivé")
+        return _set_status(c, admin, t, "active", "", None, "user.reactivate")
+
+
+@router.put("/users/{uid}/govs")
+def set_perimeter(uid: int, body: ApproveIn, admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        if t["role"] not in ("steg", "sonede"):
+            raise HTTPException(409, "Le périmètre ne concerne que les agents")
+        c.execute("UPDATE users SET govs=? WHERE id=?", (",".join(body.govs), uid))
+        db.audit(c, admin["email"], "agent.perimeter", str(uid), ", ".join(body.govs) or "toute la Tunisie")
+        return db.row_to_user(c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone())
+
+
+@router.get("/audit")
+def audit_log(admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 200")]
+
+
+@router.get("/stats")
+def stats(admin: dict = Depends(admin_only)):
+    with db.conn() as c:
+        users = {"citizen": 0, "steg": 0, "sonede": 0, "admin": 0}
+        for r in c.execute("SELECT role, COUNT(*) n FROM users WHERE status='active' GROUP BY role"):
+            users[r["role"]] = r["n"]
+        pending = c.execute("SELECT COUNT(*) FROM users WHERE status='pending'").fetchone()[0]
+        one = lambda sql: c.execute(sql).fetchone()[0]          # noqa: E731
+        return {
+            "pending_users": pending,
+            "users": users,
+            "incidents": {
+                "open": one("SELECT COUNT(*) FROM incidents WHERE src!='ai' AND status!='Résolu'"),
+                "unconfirmed_reports": one("SELECT COUNT(*) FROM incidents WHERE src='citizen' AND status!='Résolu'"),
+                "high": one("SELECT COUNT(*) FROM incidents WHERE src!='ai' AND status!='Résolu' AND level='high'"),
+                "resolved": one("SELECT COUNT(*) FROM incidents WHERE status='Résolu'"),
+                "elec": one("SELECT COUNT(*) FROM incidents WHERE src!='ai' AND status!='Résolu' AND net='elec'"),
+                "water": one("SELECT COUNT(*) FROM incidents WHERE src!='ai' AND status!='Résolu' AND net='water'"),
+                "ai_forecasts": one("SELECT COUNT(*) FROM incidents WHERE src='ai'"),
+            },
+            "scheduled": c.execute("SELECT COUNT(*) FROM scheduled WHERE ends_at>=?", (db.now_ms(),)).fetchone()[0],
+        }

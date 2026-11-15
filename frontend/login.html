@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaPulse TN — Connexion</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/common.css">
+<style>
+body{display:flex;min-height:100vh}
+.brand{flex:1;background:linear-gradient(160deg,var(--navy) 0%,#0e4a78 60%,var(--teal-d) 100%);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:center}
+.brand .logo{font-size:26px;margin-bottom:26px}
+.brand .logo svg{width:44px;height:44px}
+.brand h1{font-size:30px;line-height:1.25;margin-bottom:14px;max-width:460px}
+.brand p{color:#cfe0ef;max-width:440px;line-height:1.55;margin-bottom:22px}
+.brand ul{list-style:none;color:#e6f1f9;font-size:15px}
+.brand li{margin:9px 0;padding-inline-start:26px;position:relative}
+.brand li::before{content:"✓";position:absolute;inset-inline-start:0;color:var(--teal);font-weight:700}
+.panel{flex:0 0 520px;display:flex;align-items:center;justify-content:center;padding:28px}
+.box{width:100%;max-width:440px}
+.box h2{color:var(--navy);margin-bottom:4px}
+.box .sub{margin-bottom:16px}
+.who-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.who-pick label{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;text-align:center;font-weight:600;font-size:14px;text-transform:none;letter-spacing:0;color:var(--text);margin:0}
+.who-pick input{display:none}
+.who-pick input:checked+span{color:var(--teal-d)}
+.who-pick label:has(input:checked){border-color:var(--teal);background:#e8f8f8}
+.fine{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.45}
+.back{display:inline-block;margin-bottom:14px;font-size:14px}
+@media(max-width:900px){.brand{display:none}.panel{flex:1}}
+</style>
+</head>
+<body>
+<section class="brand">
+  <div class="logo">
+    <svg viewBox="-20 -20 40 40" role="img" aria-label="AquaPulse TN"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>
+    <span>Aqua<em>Pulse</em> TN</span>
+  </div>
+  <h1>Supervision des réseaux d'électricité et d'eau en Tunisie</h1>
+  <p>Signalez un incident, suivez son traitement et recevez les mises à jour des équipes STEG et SONEDE.</p>
+  <ul>
+    <li>Carte nationale des incidents en temps réel</li>
+    <li>Suivi de vos signalements et notifications</li>
+    <li>Espace dédié aux agents STEG et SONEDE</li>
+  </ul>
+</section>
+
+<section class="panel">
+<div class="box card" style="padding:26px">
+  <a class="back" href="/">← Retour à la carte</a>
+  <div class="tabs">
+    <button class="active" data-t="login">Connexion</button>
+    <button data-t="citizen">Compte citoyen</button>
+    <button data-t="agent">Compte agent</button>
+  </div>
+
+  <!-- Connexion (citoyens, agents, administrateur) -->
+  <div class="tp active" id="t-login">
+    <h2>Connexion</h2>
+    <p class="muted sub">Pour tous les comptes : citoyens, agents et administrateur.</p>
+    <div class="msg" id="m-login"></div>
+    <form id="f-login" novalidate>
+      <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="lPwd">Mot de passe</label><input id="lPwd" type="password" autocomplete="current-password" required></div>
+      <button class="btn" style="width:100%" id="lBtn">Se connecter</button>
+    </form>
+  </div>
+
+  <!-- Compte citoyen -->
+  <div class="tp" id="t-citizen">
+    <h2>Créer un compte citoyen</h2>
+    <p class="muted sub">Pour signaler des incidents et suivre leur traitement.</p>
+    <div class="msg" id="m-citizen"></div>
+    <form id="f-citizen" novalidate>
+      <div class="field"><label for="cName">Nom complet</label><input id="cName" type="text" autocomplete="name" maxlength="80" required></div>
+      <div class="field"><label for="cEmail">E-mail</label><input id="cEmail" type="email" autocomplete="email" required></div>
+      <div class="grid2">
+        <div class="field"><label for="cPwd">Mot de passe</label><input id="cPwd" type="password" autocomplete="new-password" required></div>
+        <div class="field"><label for="cPwd2">Confirmation</label><input id="cPwd2" type="password" autocomplete="new-password" required></div>
+      </div>
+      <p class="fine" style="margin:-4px 0 12px">8 caractères minimum, avec au moins une lettre et un chiffre.</p>
+      <button class="btn" style="width:100%" id="cBtn">Créer mon compte</button>
+    </form>
+  </div>
+
+  <!-- Compte agent -->
+  <div class="tp" id="t-agent">
+    <h2>Demande de compte agent</h2>
+    <p class="muted sub">Réservé au personnel STEG et SONEDE. Votre matricule professionnel est obligatoire et votre compte sera activé après validation par l'administrateur.</p>
+    <div class="msg" id="m-agent"></div>
+    <form id="f-agent" novalidate>
+      <div class="who-pick">
+        <label><input type="radio" name="org" value="steg" checked><span>⚡ STEG</span></label>
+        <label><input type="radio" name="org" value="sonede"><span>💧 SONEDE</span></label>
+      </div>
+      <div class="field"><label for="aName">Nom complet</label><input id="aName" type="text" autocomplete="name" maxlength="80" required></div>
+      <div class="field"><label for="aMat">Matricule professionnel</label><input id="aMat" type="text" maxlength="20" autocomplete="off" placeholder="ex. STEG-12345" required></div>
+      <div class="field"><label for="aEmail">E-mail professionnel</label><input id="aEmail" type="email" autocomplete="email" required></div>
+      <div class="grid2">
+        <div class="field"><label for="aPwd">Mot de passe</label><input id="aPwd" type="password" autocomplete="new-password" required></div>
+        <div class="field"><label for="aPwd2">Confirmation</label><input id="aPwd2" type="password" autocomplete="new-password" required></div>
+      </div>
+      <button class="btn" style="width:100%" id="aBtn">Envoyer la demande</button>
+      <p class="fine">Choisissez un mot de passe qui vous est propre : l'administrateur ne le connaît pas et il n'est jamais partagé entre comptes.</p>
+    </form>
+  </div>
+</div>
+</section>
+
+<script src="/static/assets/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const next = AP.safeNext(params.get('next'));
+
+function showTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+  document.querySelectorAll('.tp').forEach(p => p.classList.toggle('active', p.id === 't-' + t));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+if (['agent', 'citizen'].includes(params.get('tab'))) showTab(params.get('tab'));
+
+function say(id, text, kind) { const m = $(id); m.textContent = text; m.className = 'msg ' + kind; }
+
+// Déjà connecté : on va directement à la bonne page
+// (la session est d'abord vérifiée auprès du serveur : une session périmée ne provoque pas de boucle)
+(async () => {
+  const s = AP.session(); if (!s || !s.user) return;
+  try { const me = await AP.api('/api/me'); location.replace(next || AP.homeFor(me.role)); } catch (e) { AP.setSession(null); }
+})();
+
+$('f-login').onsubmit = async e => {
+  e.preventDefault();
+  const email = $('lEmail').value.trim(), password = $('lPwd').value;
+  if (!email || !password) return say('m-login', 'Saisissez votre e-mail et votre mot de passe.', 'err');
+  $('lBtn').disabled = true;
+  try {
+    const r = await AP.api('/api/auth/login', {method: 'POST', body: {email, password}, auth: false});
+    AP.setSession({token: r.token, user: r.user});
+    location.href = next || AP.homeFor(r.user.role);
+  } catch (err) { say('m-login', err.message, 'err'); }
+  $('lBtn').disabled = false;
+};
+
+$('f-citizen').onsubmit = async e => {
+  e.preventDefault();
+  if ($('cPwd').value !== $('cPwd2').value) return say('m-citizen', 'Les deux mots de passe ne correspondent pas.', 'err');
+  $('cBtn').disabled = true;
+  try {
+    await AP.api('/api/auth/register', {method: 'POST', auth: false,
+      body: {name: $('cName').value, email: $('cEmail').value, password: $('cPwd').value}});
+    const r = await AP.api('/api/auth/login', {method: 'POST', auth: false, body: {email: $('cEmail').value, password: $('cPwd').value}});
+    AP.setSession({token: r.token, user: r.user});
+    location.href = next || '/';
+  } catch (err) { say('m-citizen', err.message, 'err'); }
+  $('cBtn').disabled = false;
+};
+
+$('f-agent').onsubmit = async e => {
+  e.preventDefault();
+  if ($('aPwd').value !== $('aPwd2').value) return say('m-agent', 'Les deux mots de passe ne correspondent pas.', 'err');
+  if (!$('aMat').value.trim()) return say('m-agent', 'Le matricule professionnel est obligatoire.', 'err');
+  $('aBtn').disabled = true;
+  try {
+    const org = document.querySelector('input[name=org]:checked').value;
+    const r = await AP.api('/api/auth/register-agent', {method: 'POST', auth: false,
+      body: {name: $('aName').value, email: $('aEmail').value, password: $('aPwd').value, org, matricule: $('aMat').value}});
+    say('m-agent', r.message + ' Vous pourrez ensuite vous connecter avec votre e-mail.', 'ok');
+    $('f-agent').reset();
+  } catch (err) { say('m-agent', err.message, 'err'); }
+  $('aBtn').disabled = false;
+};
+</script>
+</body>
+</html>

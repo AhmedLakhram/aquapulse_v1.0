@@ -1,0 +1,58 @@
+# Journal des modifications — AquaPulse TN
+
+## v1.0 — en cours
+
+### 2026-11-15 — Phase 2, étape 1 : dépôt Git
+- Dépôt Git créé dans `aquapulse_v1.0` (branche `main`). Pas encore de dépôt GitHub : il sera créé quand le compte sera prêt.
+- `.gitignore` complété. Exclus : bases (`*.db`, `*.sqlite*`, dumps), `.env` et ses variantes (`.env.example` reste suivi), clés et certificats (`*.pem`, `*.key`, `*.p12`), keystores Android (`*.jks`, `*.keystore`, `key.properties`), fichiers Firebase, `node_modules/`, `dist/`, `build/`, fichiers d'éditeurs.
+- Vérifié avant le premier commit : `backend/aquapulse_v2.db` et `backend/.venv` sont ignorés, et aucun secret n'est écrit en dur dans le code (les comptes de démonstration et l'admin reçoivent un mot de passe aléatoire ou lu dans l'environnement).
+- Tests : 56/56 réussis. Remarque : sur ce PC, pytest n'a pas le droit d'écrire dans `AppData\Local\Temp\pytest-of-ahmed` (3 erreurs « Access is denied », sans rapport avec le code). En cas d'erreur, supprimer ce dossier ou lancer `python -m pytest --basetemp=.pytest_tmp`.
+
+### 2026-11-15 — Arabe, logo, préparation Claude Code
+**Site bilingue français / arabe**
+- `assets/i18n.js` : moteur de langue chargé sur les 10 pages. Bouton « العربية / Français » dans la barre du haut (en bas de l'écran sur connexion, agent, admin). Choix mémorisé ; lien direct `?lang=ar`.
+- Arabe : page entière en droite-à-gauche (`dir="rtl"`), dates au format `ar-TN`, carte et champs e-mail/mot de passe/coordonnées gardés de gauche à droite.
+- `assets/i18n-ar.js` : dictionnaire (≈ 430 textes : pages, menus, messages, statuts, gouvernorats, erreurs du serveur). Téléchargé seulement si l'arabe est choisi.
+- Les textes ajoutés dynamiquement (listes, fenêtres de la carte, messages) sont traduits aussi.
+- Protection : les listes déroulantes sans `value` gardent leur valeur française, donc le serveur reçoit toujours le statut ou le gouvernorat attendu.
+- CSS : corrections RTL (bordures, tableaux, menu mobile, flèches, bandeau des partenaires).
+- Vérifié dans Chrome (accueil et connexion en arabe, sans erreur JavaScript). La carte n'a pas pu être affichée dans l'environnement de test (pas d'accès à cdnjs pour Leaflet), même chose en français.
+- **À faire relire par un arabophone** avant mise en production.
+
+**Logo**
+- Nouveau logo : drapeau tunisien dessiné selon la loi organique 99-56 (disque L/3, croissant L/4 et L/5, étoile décalée de L/30). En-tête, pied de page, connexion, agent, admin, icône d'onglet (`img/logo-tn.svg`).
+- Icônes pour l'application mobile : `img/app-icon-192.png`, `img/app-icon-512.png`.
+
+**Partenaires**
+- Les logos des autres partenaires n'ont pas été ajoutés (accord écrit nécessaire, §12). Le code est prêt : déposer le fichier dans `img/partenaires/` (voir `LISEZMOI.md`) ; sinon le sigle coloré reste affiché.
+
+**Claude Code**
+- `CLAUDE.md` (contexte et règles lus automatiquement), `docs/PROMPT_CLAUDE_CODE.md` (installation et prompts par phase), `docs/CAHIER_DES_CHARGES.md`.
+
+### 2026-11-15 — Phase 2 (début) : corrections de sécurité urgentes
+**Vie privée — positions GPS**
+- Les positions des signalements citoyens sont floutées sur une grille de 0,005° (≈ 500 m) dans toutes les réponses publiques : `GET /api/incidents`, la réponse de `POST /api/reports` (un incident regroupé portait la position d'un autre citoyen) et `GET /api/me/reports`.
+- Le floutage reste actif après confirmation par un agent (un incident est « d'origine citoyenne » dès qu'il a des signalants).
+- Les agents (`GET /api/agent/incidents`) voient toujours la position exacte. Les incidents officiels ne sont pas floutés.
+- Nouveau champ `approx` (true/false) ; la carte affiche « Position approximative ».
+
+**Configuration par environnement** (`app/settings.py`, `backend/.env.example`)
+- `AQUAPULSE_ENV` = local | test | staging | production. En staging/production l'API refuse de démarrer si : clé `AQUAPULSE_SECRET` absente ou < 32 caractères, données de démo actives, comptes de démo demandés, CORS `*` ou non HTTPS.
+- Données de démonstration désactivées par défaut hors local (avant : actives par défaut partout).
+- En production, le mot de passe admin n'est plus généré ni affiché dans les logs : `AQUAPULSE_ADMIN_PASSWORD` est exigé au premier démarrage.
+- CORS : origines listées dans `AQUAPULSE_CORS_ORIGINS` (nécessaire pour Cloudflare Pages → Render).
+- Le mode local fonctionne comme en v0.3.
+
+**Images (Green IT)**
+- Photos et logos convertis en WebP : 279 Ko → 104 Ko (−63 %). Les originaux JPG/PNG restent dans `assets/img`.
+
+**Tests**
+- Résultat sur le PC (avant correction) : 52 réussis, 4 échecs, tous dans `test_auth_matricule.py`. Ce fichier, identique à celui de la v0.3, testait une ancienne API (connexion par `username`, route `/api/admin/pending-agents`). Il a été réécrit pour l'API actuelle, avec les mêmes règles vérifiées (mot de passe propre à chaque compte, inscription citoyen immédiate, matricule obligatoire, validation admin, STEG interdit sur le réseau eau).
+- Nouveau fichier `tests/test_privacy_config.py` (14 cas) : **14/14 réussis** sur le PC.
+- Après correction : **56/56 tests réussis** sur le PC.
+
+### 2026-11-15 — Phase 1 : copie et audit
+- Création du dossier `aquapulse_v1.0`, copie de `aquapulse_v0.3` (52 fichiers). Le dossier `aquapulse_v0.3` n'est pas modifié.
+- Non copiés : `backend/.venv` et les `__pycache__` (à recréer : `python -m venv .venv` puis `pip install -r requirements.txt`).
+- Ajout de `docs/AUDIT_ET_PLAN.md` : état réel de la v0.3, problèmes de sécurité et de données, plan de migration par phases.
+- Aucune modification du code pour l'instant. Tests non relancés pendant l'audit (à faire sur le PC : `cd backend && python -m pytest`).
