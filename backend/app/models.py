@@ -3,6 +3,7 @@
 Ce fichier est la référence du schéma. Les migrations Alembic (`backend/migrations/versions/`)
 le suivent révision par révision :
 - 0001 : exactement les 6 tables de la v0.3 (mêmes noms, colonnes, contraintes, index) ;
+- 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -58,6 +59,10 @@ users = Table(
     Column("reviewed_by", Text),
     Column("reviewed_at", Millis),
     Column("review_note", Text),
+    # --- révision 0002 ---
+    Column("email_verified", Integer, nullable=False, server_default=text("0")),
+    Column("mfa_secret", Text),
+    Column("mfa_enabled", Integer, nullable=False, server_default=text("0")),
     CheckConstraint("role IN ('citizen','steg','sonede','admin')", name="ck_users_role"),
     CheckConstraint("status IN ('active','pending','rejected','suspended')", name="ck_users_status"),
     sqlite_autoincrement=True,
@@ -110,6 +115,35 @@ audit = Table(
     Column("detail", Text),
     sqlite_autoincrement=True,
 )
+
+# ---------- Révision 0002 : authentification ----------
+refresh_tokens = Table(
+    "refresh_tokens", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("token_hash", Text, nullable=False, unique=True),     # SHA-256 : le jeton lui-même n'est jamais stocké
+    Column("family", Text, nullable=False),                      # chaîne de rotations issue d'une même connexion
+    Column("created_at", Millis, nullable=False),
+    Column("expires_at", Millis, nullable=False),
+    Column("revoked_at", Millis),
+    sqlite_autoincrement=True,
+)
+Index("idx_refresh_user", refresh_tokens.c.user_id)
+Index("idx_refresh_family", refresh_tokens.c.family)
+
+auth_tokens = Table(
+    "auth_tokens", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("purpose", Text, nullable=False),
+    Column("token_hash", Text, nullable=False, unique=True),
+    Column("created_at", Millis, nullable=False),
+    Column("expires_at", Millis, nullable=False),
+    Column("used_at", Millis),
+    CheckConstraint("purpose IN ('verify_email','reset_password')", name="ck_auth_tokens_purpose"),
+    sqlite_autoincrement=True,
+)
+Index("idx_auth_tokens_user", auth_tokens.c.user_id, auth_tokens.c.purpose)
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

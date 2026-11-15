@@ -1,54 +1,112 @@
-"""Mots de passe, jetons signés et limitation de débit."""
-import base64
+"""Mots de passe, jetons d'accès (JWT), jetons à usage unique, double authentification, limitation de débit.
+
+- Mots de passe : Argon2id. Les anciens hachages PBKDF2-SHA256 (v0.3) restent valides et sont remplacés
+  par un hachage Argon2 à la connexion suivante (`needs_rehash`).
+- Jeton d'accès : JWT HS256 de 15 minutes, signé avec AQUAPULSE_SECRET. Il ne contient que l'identifiant :
+  rôle et statut sont relus en base à chaque requête (une suspension prend effet immédiatement).
+- Jetons de renouvellement et liens envoyés par e-mail : 32 octets aléatoires ; seule leur empreinte
+  SHA-256 est enregistrée en base.
+"""
 import hashlib
 import hmac
-import json
 import os
 import secrets
 import time
 from collections import defaultdict, deque
 from threading import Lock
 
-# En production, définir AQUAPULSE_SECRET (sinon les jetons expirent à chaque redémarrage).
+import jwt
+import pyotp
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
+# En production, AQUAPULSE_SECRET est obligatoire (settings.check) ; en local une clé aléatoire suffit.
 SECRET = os.environ.get("AQUAPULSE_SECRET") or secrets.token_hex(32)
-TOKEN_TTL = 8 * 3600
+ACCESS_TTL = int(os.environ.get("AQUAPULSE_ACCESS_TTL", 15 * 60))            # secondes
+REFRESH_TTL = int(os.environ.get("AQUAPULSE_REFRESH_TTL", 30 * 24 * 3600))   # secondes
+JWT_ALG = "HS256"
+JWT_ISSUER = "aquapulse-tn"
+
+_ph = PasswordHasher()          # Argon2id, paramètres recommandés par argon2-cffi
 
 
-def hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
-    salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
-    return digest, salt
+# ---------- Mots de passe ----------
+def hash_password(password: str) -> tuple[str, str]:
+    """Renvoie (hachage, sel). Avec Argon2 le sel est inclus dans le hachage : la colonne salt reste vide."""
+    return _ph.hash(password), ""
+
+
+def _pbkdf2(password: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
 def verify_password(password: str, pw_hash: str, salt: str) -> bool:
-    return hmac.compare_digest(hash_password(password, salt)[0], pw_hash)
+    if pw_hash.startswith("$argon2"):
+        try:
+            return _ph.verify(pw_hash, password)
+        except (VerificationError, InvalidHashError):
+            return False
+    try:                                            # ancien format v0.3
+        return hmac.compare_digest(_pbkdf2(password, salt), pw_hash)
+    except ValueError:
+        return False
 
 
-def _sign(payload: str) -> str:
-    return hmac.new(SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
+def needs_rehash(pw_hash: str) -> bool:
+    return not pw_hash.startswith("$argon2") or _ph.check_needs_rehash(pw_hash)
 
 
+# ---------- Jeton d'accès (JWT) ----------
 def make_token(uid: int) -> str:
-    """Le jeton ne contient que l'identifiant : rôle et statut sont relus en base à chaque requête,
-    donc une suspension ou un changement de rôle prend effet immédiatement."""
-    body = {"u": uid, "exp": int(time.time()) + TOKEN_TTL}
-    payload = base64.urlsafe_b64encode(json.dumps(body).encode()).decode()
-    return f"{payload}.{_sign(payload)}"
+    now = int(time.time())
+    body = {"sub": str(uid), "iat": now, "exp": now + ACCESS_TTL, "iss": JWT_ISSUER, "typ": "access"}
+    return jwt.encode(body, SECRET, algorithm=JWT_ALG)
 
 
 def read_token(token: str) -> int | None:
     try:
-        payload, sig = token.rsplit(".", 1)
-        if not hmac.compare_digest(sig, _sign(payload)):
+        body = jwt.decode(token, SECRET, algorithms=[JWT_ALG], issuer=JWT_ISSUER,
+                          options={"require": ["exp", "iat", "sub", "iss"]})
+        if body.get("typ") != "access":
             return None
-        body = json.loads(base64.urlsafe_b64decode(payload.encode()))
-        if body["exp"] < time.time():
-            return None
-        return int(body["u"])
-    except Exception:
+        return int(body["sub"])
+    except (jwt.PyJWTError, ValueError, TypeError):
         return None
 
 
+# ---------- Jetons opaques (renouvellement, liens e-mail) ----------
+def new_opaque_token() -> tuple[str, str]:
+    """Renvoie (jeton à donner au client, empreinte à stocker)."""
+    t = secrets.token_urlsafe(32)
+    return t, token_digest(t)
+
+
+def token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+# ---------- Double authentification (TOTP, RFC 6238) ----------
+MFA_ISSUER = "AquaPulse TN"
+
+
+def new_mfa_secret() -> str:
+    return pyotp.random_base32()
+
+
+def mfa_uri(secret: str, email: str) -> str:
+    return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name=MFA_ISSUER)
+
+
+def verify_mfa(secret: str | None, code: str | None) -> bool:
+    if not secret or not code:
+        return False
+    code = code.strip().replace(" ", "")
+    if not (code.isdigit() and len(code) == 6):
+        return False
+    return pyotp.TOTP(secret).verify(code, valid_window=1)     # tolère ±30 s de décalage d'horloge
+
+
+# ---------- Limitation de débit (mémoire du processus) ----------
 class RateLimiter:
     def __init__(self, limit: int, window_s: int):
         self.limit, self.window = limit, window_s

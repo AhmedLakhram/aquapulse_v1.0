@@ -27,6 +27,7 @@ if settings.cors_origins():
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins(),
+        allow_credentials=True,                       # cookie HttpOnly du jeton de renouvellement
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         max_age=600,

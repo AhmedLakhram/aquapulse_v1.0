@@ -63,8 +63,39 @@ body{display:flex;min-height:100vh}
     <form id="f-login" novalidate>
       <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required></div>
       <div class="field"><label for="lPwd">Mot de passe</label><input id="lPwd" type="password" autocomplete="current-password" required></div>
+      <div class="field" id="lOtpWrap" hidden><label for="lOtp">Code de double authentification</label><input id="lOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chiffres" dir="ltr"></div>
       <button class="btn" style="width:100%" id="lBtn">Se connecter</button>
     </form>
+    <button class="btn ghost sm" id="lResend" type="button" hidden style="margin-top:10px">Renvoyer l'e-mail de vérification</button>
+    <p class="fine"><a href="#" id="lForgot">Mot de passe oublié ?</a></p>
+  </div>
+
+  <!-- Mot de passe oublié -->
+  <div class="tp" id="t-forgot">
+    <h2>Mot de passe oublié</h2>
+    <p class="muted sub">Indiquez l'adresse e-mail de votre compte : vous recevrez un lien valable 1 heure pour choisir un nouveau mot de passe.</p>
+    <div class="msg" id="m-forgot"></div>
+    <form id="f-forgot" novalidate>
+      <div class="field"><label for="fEmail">E-mail</label><input id="fEmail" type="email" autocomplete="email" required></div>
+      <button class="btn" style="width:100%" id="fBtn">Envoyer le lien</button>
+    </form>
+    <p class="fine"><a href="#" class="toLogin">← Retour à la connexion</a></p>
+  </div>
+
+  <!-- Nouveau mot de passe (lien reçu par e-mail) -->
+  <div class="tp" id="t-reset">
+    <h2>Nouveau mot de passe</h2>
+    <p class="muted sub">Choisissez un nouveau mot de passe. Toutes vos sessions ouvertes seront fermées.</p>
+    <div class="msg" id="m-reset"></div>
+    <form id="f-reset" novalidate>
+      <div class="grid2">
+        <div class="field"><label for="rPwd">Mot de passe</label><input id="rPwd" type="password" autocomplete="new-password" required></div>
+        <div class="field"><label for="rPwd2">Confirmation</label><input id="rPwd2" type="password" autocomplete="new-password" required></div>
+      </div>
+      <p class="fine" style="margin:-4px 0 12px">8 caractères minimum, avec au moins une lettre et un chiffre.</p>
+      <button class="btn" style="width:100%" id="rBtn">Enregistrer le mot de passe</button>
+    </form>
+    <p class="fine"><a href="#" class="toLogin">← Retour à la connexion</a></p>
   </div>
 
   <!-- Compte citoyen -->
@@ -123,6 +154,20 @@ if (['agent', 'citizen'].includes(params.get('tab'))) showTab(params.get('tab'))
 
 function say(id, text, kind) { const m = $(id); m.textContent = text; m.className = 'msg ' + kind; }
 
+// Liens reçus par e-mail : le jeton est lu puis retiré de l'adresse (ni dans l'historique, ni dans le Referer)
+const verifyToken = params.get('verify'), resetToken = params.get('reset');
+if (verifyToken || resetToken) {
+  const u = new URL(location.href); u.searchParams.delete('verify'); u.searchParams.delete('reset');
+  history.replaceState(null, '', u.pathname + u.search);
+}
+if (verifyToken) {
+  AP.api('/api/auth/verify-email', {method: 'POST', auth: false, body: {token: verifyToken}})
+    .then(r => say('m-login', r.message, 'ok')).catch(err => say('m-login', err.message, 'err'));
+}
+if (resetToken) showTab('reset');
+document.querySelectorAll('.toLogin').forEach(a => a.onclick = e => { e.preventDefault(); showTab('login'); });
+$('lForgot').onclick = e => { e.preventDefault(); $('fEmail').value = $('lEmail').value; showTab('forgot'); };
+
 // Déjà connecté : on va directement à la bonne page
 // (la session est d'abord vérifiée auprès du serveur : une session périmée ne provoque pas de boucle)
 (async () => {
@@ -134,13 +179,50 @@ $('f-login').onsubmit = async e => {
   e.preventDefault();
   const email = $('lEmail').value.trim(), password = $('lPwd').value;
   if (!email || !password) return say('m-login', 'Saisissez votre e-mail et votre mot de passe.', 'err');
-  $('lBtn').disabled = true;
+  const body = {email, password};
+  if (!$('lOtpWrap').hidden && $('lOtp').value.trim()) body.otp = $('lOtp').value.trim();
+  $('lBtn').disabled = true; $('lResend').hidden = true;
   try {
-    const r = await AP.api('/api/auth/login', {method: 'POST', body: {email, password}, auth: false});
+    const r = await AP.api('/api/auth/login', {method: 'POST', body, auth: false});
     AP.setSession({token: r.token, user: r.user});
     location.href = next || AP.homeFor(r.user.role);
-  } catch (err) { say('m-login', err.message, 'err'); }
+  } catch (err) {
+    const code = err.data && err.data.detail && err.data.detail.code;
+    if (code === 'mfa_required' || code === 'mfa_invalid') { $('lOtpWrap').hidden = false; $('lOtp').value = ''; $('lOtp').focus(); }
+    if (code === 'email_unverified') $('lResend').hidden = false;
+    say('m-login', err.message, 'err');
+  }
   $('lBtn').disabled = false;
+};
+
+$('lResend').onclick = async () => {
+  try {
+    const r = await AP.api('/api/auth/resend-verification', {method: 'POST', auth: false, body: {email: $('lEmail').value.trim()}});
+    say('m-login', r.message, 'ok'); $('lResend').hidden = true;
+  } catch (err) { say('m-login', err.message, 'err'); }
+};
+
+$('f-forgot').onsubmit = async e => {
+  e.preventDefault();
+  if (!$('fEmail').value.trim()) return say('m-forgot', 'Saisissez votre adresse e-mail.', 'err');
+  $('fBtn').disabled = true;
+  try {
+    const r = await AP.api('/api/auth/forgot-password', {method: 'POST', auth: false, body: {email: $('fEmail').value.trim()}});
+    say('m-forgot', r.message, 'ok');
+  } catch (err) { say('m-forgot', err.message, 'err'); }
+  $('fBtn').disabled = false;
+};
+
+$('f-reset').onsubmit = async e => {
+  e.preventDefault();
+  if ($('rPwd').value !== $('rPwd2').value) return say('m-reset', 'Les deux mots de passe ne correspondent pas.', 'err');
+  $('rBtn').disabled = true;
+  try {
+    const r = await AP.api('/api/auth/reset-password', {method: 'POST', auth: false, body: {token: resetToken, password: $('rPwd').value}});
+    AP.setSession(null);
+    showTab('login'); say('m-login', r.message, 'ok');
+  } catch (err) { say('m-reset', err.message, 'err'); }
+  $('rBtn').disabled = false;
 };
 
 $('f-citizen').onsubmit = async e => {
@@ -148,8 +230,9 @@ $('f-citizen').onsubmit = async e => {
   if ($('cPwd').value !== $('cPwd2').value) return say('m-citizen', 'Les deux mots de passe ne correspondent pas.', 'err');
   $('cBtn').disabled = true;
   try {
-    await AP.api('/api/auth/register', {method: 'POST', auth: false,
+    const reg = await AP.api('/api/auth/register', {method: 'POST', auth: false,
       body: {name: $('cName').value, email: $('cEmail').value, password: $('cPwd').value}});
+    if (reg.email_verification) { say('m-citizen', reg.message, 'ok'); $('f-citizen').reset(); $('cBtn').disabled = false; return; }
     const r = await AP.api('/api/auth/login', {method: 'POST', auth: false, body: {email: $('cEmail').value, password: $('cPwd').value}});
     AP.setSession({token: r.token, user: r.user});
     location.href = next || '/';

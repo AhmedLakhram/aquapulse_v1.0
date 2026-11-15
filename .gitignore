@@ -47,3 +47,4 @@ desktop.ini
 # Réglages Claude Code propres à ce PC
 .claude/settings.local.json
 .pytest_tmp/
+.claude/launch.json

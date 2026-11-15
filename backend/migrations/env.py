@@ -15,7 +15,8 @@ def run_migrations(connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
-        render_as_batch=connection.dialect.name == "sqlite",   # ALTER TABLE limité sous SQLite
+        # pas de render_as_batch : sous SQLite il recrée les tables et la cascade des clés étrangères
+        # effacerait des lignes liées. Écrire des migrations en ALTER TABLE simples.
         compare_type=True,
     )
     with context.begin_transaction():

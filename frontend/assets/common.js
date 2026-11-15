@@ -12,6 +12,7 @@ const AP = (() => {
 
   function message(data, status) {
     if (data && typeof data.detail === 'string') return data.detail;
+    if (data && data.detail && typeof data.detail.message === 'string') return data.detail.message;
     if (data && Array.isArray(data.detail) && data.detail.length) {
       const d = data.detail[0];
       if (d.msg && d.msg.startsWith('Value error, ')) return d.msg.slice(13);
@@ -21,18 +22,33 @@ const AP = (() => {
     return 'Erreur ' + status;
   }
 
-  async function api(path, opts = {}) {
+  // Jeton d'accès valable 15 min ; le jeton de renouvellement est dans un cookie HttpOnly (illisible ici).
+  // Un seul renouvellement à la fois, partagé par les appels qui échouent en même temps.
+  let refreshing = null;
+  function refresh() {
+    if (!refreshing) {
+      refreshing = fetch('/api/auth/refresh', {method: 'POST', credentials: 'include'})
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { const s = session(); if (d && s) { setSession({token: d.token, user: d.user}); return true; } return false; })
+        .catch(() => false)
+        .finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+
+  async function api(path, opts = {}, retried = false) {
     const headers = {};
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     const s = session();
     if (s && opts.auth !== false) headers.Authorization = 'Bearer ' + s.token;
     let r;
     try {
-      r = await fetch(path, {method: opts.method || 'GET', headers,
+      r = await fetch(path, {method: opts.method || 'GET', headers, credentials: 'include',
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined});
     } catch (e) { throw Object.assign(new Error('Serveur injoignable.'), {status: 0}); }
     let data = null;
     try { data = await r.json(); } catch (e) {}
+    if (r.status === 401 && s && opts.auth !== false && !retried && await refresh()) return api(path, opts, true);
     if (!r.ok) {
       if ((r.status === 401 || (r.status === 403 && path === '/api/me')) && s && opts.auth !== false) setSession(null);
       throw Object.assign(new Error(message(data, r.status)), {status: r.status, data});
@@ -40,7 +56,10 @@ const AP = (() => {
     return data;
   }
 
-  function logout(to) { setSession(null); location.href = to || '/login'; }
+  async function logout(to) {
+    try { await fetch('/api/auth/logout', {method: 'POST', credentials: 'include'}); } catch (e) {}
+    setSession(null); location.href = to || '/login';
+  }
 
   // n'autorise que des chemins internes (évite les redirections vers un autre site)
   function safeNext(n) { return (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\')) ? n : null; }

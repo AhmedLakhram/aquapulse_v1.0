@@ -2,6 +2,51 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 2, étape 5 : authentification renforcée
+**Sessions**
+- Jeton d'accès : **JWT HS256 de 15 minutes** (PyJWT), signé par `AQUAPULSE_SECRET` ; algorithme `none`, autre clé, autre type de jeton et jeton expiré refusés. Rôle et statut toujours relus en base.
+- **Jeton de renouvellement** (30 jours) : cookie `HttpOnly` limité à `/api/auth` pour le site (invisible pour JavaScript) ; dans la réponse pour l'application mobile (`"client": "mobile"`). Seule son empreinte SHA-256 est stockée.
+- **Rotation** à chaque renouvellement ; un ancien jeton rejoué (vol probable) **coupe toute la session**. Déconnexion, suspension par l'admin et changement de mot de passe ferment les sessions.
+- Site : `common.js` renouvelle le jeton tout seul quand il expire (un seul appel à la fois) ; « Déconnexion » prévient le serveur.
+- CORS : `allow_credentials` activé pour le cookie (origines toujours listées une par une).
+
+**Mots de passe**
+- **Argon2id** (`argon2-cffi`) pour les nouveaux mots de passe. Les anciens hachages PBKDF2 de la v0.3 restent valides et sont **remplacés par Argon2 à la connexion suivante**, sans rien demander à l'utilisateur.
+- **Mot de passe oublié** : lien à usage unique valable 1 heure (`/login?reset=…`), réponse identique que l'adresse existe ou non, toutes les sessions fermées après le changement.
+
+**Vérification de l'adresse e-mail**
+- Lien à usage unique valable 48 heures envoyé à l'inscription (citoyens et agents) ; « Renvoyer l'e-mail de vérification » sur la page de connexion (même réponse que le compte existe ou non).
+- Connexion refusée tant que l'adresse n'est pas vérifiée **en staging/production** (`AQUAPULSE_REQUIRE_EMAIL_VERIFICATION`, désactivé par défaut en local pour ne pas gêner le développement).
+- Les comptes existants avant cette version (base migrée, admin, comptes de démo) sont considérés comme vérifiés.
+- Les jetons des liens sont retirés de la barre d'adresse dès l'ouverture de la page.
+
+**Double authentification (TOTP, agents et administrateur)**
+- Bouton « Sécurité » dans l'espace agent et l'administration (`assets/mfa.js`) : clé à saisir dans Google Authenticator, Microsoft Authenticator, FreeOTP… (ou lien `otpauth://` sur le téléphone), confirmation par un code.
+- Ensuite, connexion = mot de passe **+ code à 6 chiffres** ; un mauvais code compte comme un échec (verrouillage après 5). Désactivation : mot de passe + code.
+- Téléphone perdu : l'admin retire la double authentification d'un agent (bouton dans « Utilisateurs », journalisé) ; pour l'admin lui-même : `python -m app.manage disable-mfa <e-mail>`.
+- Limite connue : la clé TOTP est stockée en clair en base (jamais renvoyée par l'API). Son chiffrement est prévu avec la gestion des secrets de la phase 8.
+
+**E-mails** (`app/mailer.py`)
+- `AQUAPULSE_MAIL_BACKEND=console` en local (e-mail affiché dans le terminal) ; `smtp` obligatoire en staging/production (Brevo, Resend, Mailjet ou serveur de l'organisme — à choisir). Textes en français et en arabe.
+
+**Production** : l'API refuse aussi de démarrer sans envoi d'e-mails configuré, sans `AQUAPULSE_PUBLIC_URL` en HTTPS, ou avec un cookie `SameSite=None` non `Secure`. Variables documentées dans `backend/.env.example`.
+
+**Base** : révision Alembic `0002` (colonnes `email_verified`, `mfa_secret`, `mfa_enabled` ; tables `refresh_tokens`, `auth_tokens`).
+- Problème évité grâce au test sur la copie de `aquapulse_v2.db` : sous SQLite, le mode « batch » d'Alembic recréait la table `users`, et la cascade des clés étrangères **effaçait les signalements**. La migration utilise maintenant des `ALTER TABLE ADD COLUMN` simples, et le mode batch est désactivé.
+
+**Arabe** : 57 nouveaux textes ajoutés à `i18n-ar.js` (connexion, mot de passe oublié, double authentification, messages du serveur, journal d'audit). Vérifié à l'écran en arabe. **À faire relire par un arabophone.**
+
+**Vérifications**
+- Tests : nouveau `tests/test_auth_v2.py` (25 cas). **98/98 sur SQLite et 98/98 sur PostgreSQL.**
+- Essai réel dans le navigateur (base locale jetable) :
+  - activation de la double authentification par un agent, puis connexion avec code ;
+  - renouvellement automatique d'un jeton expiré ;
+  - mot de passe oublié jusqu'au nouveau mot de passe (l'ancien est refusé) ;
+  - affichage en arabe.
+- Deux défauts trouvés pendant l'essai et corrigés :
+  - l'e-mail en mode console plantait sur la console Windows à cause de l'arabe (test ajouté) ;
+  - le bouton « Fermer » était invisible.
+
 ### 2026-11-15 — Phase 2, étape 4 : migration SQLite → PostgreSQL
 - `app/sqlite_to_postgres.py` : `python -m app.sqlite_to_postgres --target <URL> [--dry-run] [--skip-demo]` (URL aussi lue dans `AQUAPULSE_DATABASE_URL`, mot de passe jamais affiché).
   - Source ouverte en **lecture seule** (`mode=ro`) ; structure v0.3 vérifiée avant toute lecture.

@@ -67,6 +67,7 @@
 </div>
 
 <script src="/static/assets/common.js"></script>
+<script src="/static/assets/mfa.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const {esc, fmt, toast} = AP;
@@ -129,7 +130,7 @@ function renderUsers() {
     (!q || (u.name + ' ' + u.email + ' ' + (u.matricule || '')).toLowerCase().includes(q)));
   $('usersBox').innerHTML = list.length ? `<table><tr><th>Nom</th><th>Type</th><th>Statut</th><th>Matricule</th><th>Périmètre</th><th></th></tr>${list.map(u => `
     <tr><td><b>${esc(u.name)}</b><br><span class="muted">${esc(u.email)}</span></td>
-    <td><span class="tag t-${u.role}">${ROLE[u.role]}</span></td><td><span class="tag t-${u.status}">${STAT[u.status]}</span></td>
+    <td><span class="tag t-${u.role}">${ROLE[u.role]}</span></td><td><span class="tag t-${u.status}">${STAT[u.status]}</span>${u.mfa_enabled ? ' <span class="tag t-active" title="Double authentification active">2FA</span>' : ''}</td>
     <td>${u.matricule ? `<code>${esc(u.matricule)}</code>` : '—'}</td>
     <td>${u.role === 'steg' || u.role === 'sonede' ? (u.govs.length ? esc(u.govs.join(', ')) : 'Toute la Tunisie') : '—'}</td>
     <td><div class="rowacts">${actions(u)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Aucun utilisateur.</div>';
@@ -141,6 +142,7 @@ function actions(u) {
   if (u.status === 'active') a.push(`<button class="btn danger" onclick="suspend(${u.id})">Suspendre</button>`);
   if (u.status === 'active' && (u.role === 'steg' || u.role === 'sonede')) a.push(`<button class="btn sec" onclick="openPerimeter(${u.id})">Périmètre…</button>`);
   if (u.status === 'suspended') a.push(`<button class="btn" onclick="reactivate(${u.id})">Réactiver</button>`);
+  if (u.mfa_enabled) a.push(`<button class="btn sec" onclick="mfaReset(${u.id})">Retirer la double authentification</button>`);
   return a.join('') || '<span class="muted">—</span>';
 }
 
@@ -157,6 +159,10 @@ function suspend(id) {
   act(`/api/admin/users/${id}/suspend`, 'POST', {note}, 'Compte suspendu : l\'accès est coupé immédiatement.');
 }
 function reactivate(id) { act(`/api/admin/users/${id}/reactivate`, 'POST', undefined, 'Compte réactivé.'); }
+function mfaReset(id) {
+  if (!confirm('Retirer la double authentification de ce compte (téléphone perdu) ? Ses sessions seront fermées.')) return;
+  act(`/api/admin/users/${id}/mfa-reset`, 'POST', undefined, 'Double authentification retirée.');
+}
 
 /* Fenêtre de périmètre : sert à la validation ET à la modification */
 let modalMode = null, modalId = null;
@@ -182,7 +188,10 @@ $('mOk').onclick = async () => {
 
 const ACTIONS = {'agent.register': 'Demande de compte agent', 'agent.approve': 'Compte agent validé', 'agent.reject': 'Demande refusée',
   'user.suspend': 'Compte suspendu', 'user.reactivate': 'Compte réactivé', 'agent.perimeter': 'Périmètre modifié',
-  'incident.create': 'Incident publié', 'incident.update': 'Incident modifié', 'scheduled.create': 'Interruption programmée'};
+  'incident.create': 'Incident publié', 'incident.update': 'Incident modifié', 'scheduled.create': 'Interruption programmée',
+  'mfa.enable': 'Double authentification activée', 'mfa.disable': 'Double authentification désactivée',
+  'mfa.reset': 'Double authentification retirée', 'password.reset': 'Mot de passe réinitialisé',
+  'password.set': 'Mot de passe changé (console)', 'email.verify': 'Adresse e-mail vérifiée'};
 async function loadAudit() {
   try {
     const log = await AP.api('/api/admin/audit');

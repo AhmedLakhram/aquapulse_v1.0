@@ -14,7 +14,7 @@ if _PG:
     os.environ["AQUAPULSE_DATABASE_URL"] = _PG
 else:
     os.environ.pop("AQUAPULSE_DATABASE_URL", None)
-os.environ["AQUAPULSE_SECRET"] = "test-secret"
+os.environ["AQUAPULSE_SECRET"] = "clé-de-test-uniquement-0123456789-abcdefghij"
 os.environ["AQUAPULSE_ADMIN_EMAIL"] = "admin@test.tn"
 os.environ["AQUAPULSE_ADMIN_PASSWORD"] = "Admin-pass-123"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

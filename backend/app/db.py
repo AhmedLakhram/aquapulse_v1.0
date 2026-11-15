@@ -197,12 +197,13 @@ def init_db() -> None:
             seed_demo_users(c)
 
 
-def insert_user(c, email, name, password, role, status="active", matricule=None, govs="") -> int:
+def insert_user(c, email, name, password, role, status="active", matricule=None, govs="",
+                email_verified=False) -> int:
     h, s = hash_password(password)
     return c.insert(
-        """INSERT INTO users(email,name,pw_hash,salt,role,matricule,status,govs,created_at)
-           VALUES(?,?,?,?,?,?,?,?,?)""",
-        (email, name, h, s, role, matricule, status, govs, now_ms()),
+        """INSERT INTO users(email,name,pw_hash,salt,role,matricule,status,govs,created_at,email_verified)
+           VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        (email, name, h, s, role, matricule, status, govs, now_ms(), 1 if email_verified else 0),
     )
 
 
@@ -219,7 +220,7 @@ def seed_admin(c) -> None:
             "AQUAPULSE_ADMIN_PASSWORD pour le premier démarrage, puis retirez AQUAPULSE_ADMIN_PASSWORD.")
     generated = not pwd
     pwd = pwd or secrets.token_urlsafe(12)
-    insert_user(c, email, "Administrateur", pwd, "admin")
+    insert_user(c, email, "Administrateur", pwd, "admin", email_verified=True)   # adresse choisie par l'exploitant
     if generated:
         print("\n[AquaPulse] Compte administrateur créé")
         print(f"[AquaPulse]   e-mail        : {email}")
@@ -237,7 +238,7 @@ def seed_demo_users(c) -> None:
         if c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             continue
         pwd = secrets.token_urlsafe(9)
-        insert_user(c, email, name, pwd, role, "active", matricule)
+        insert_user(c, email, name, pwd, role, "active", matricule, email_verified=True)
         print(f"[AquaPulse] Compte de démonstration : {email}  /  {pwd}")
 
 
@@ -330,4 +331,5 @@ def row_to_user(r) -> dict:
         "govs": [g for g in r["govs"].split(",") if g],
         "created_at": r["created_at"], "reviewed_by": r["reviewed_by"],
         "reviewed_at": r["reviewed_at"], "review_note": r["review_note"],
+        "email_verified": bool(r["email_verified"]), "mfa_enabled": bool(r["mfa_enabled"]),
     }

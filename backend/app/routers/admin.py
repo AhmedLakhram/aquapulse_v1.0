@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db
+from .. import auth_tokens, db
 from ..deps import require
 from ..schemas import ApproveIn, ReviewIn
 
@@ -71,6 +71,7 @@ def suspend(uid: int, body: ReviewIn, admin: dict = Depends(admin_only)):
         t = _target(c, uid, admin)
         if t["status"] != "active":
             raise HTTPException(409, "Seul un compte actif peut être suspendu")
+        auth_tokens.revoke_all(c, t["id"])              # sessions fermées tout de suite
         return _set_status(c, admin, t, "suspended", body.note, None, "user.suspend")
 
 
@@ -81,6 +82,17 @@ def reactivate(uid: int, admin: dict = Depends(admin_only)):
         if t["status"] != "suspended":
             raise HTTPException(409, "Seul un compte suspendu peut être réactivé")
         return _set_status(c, admin, t, "active", "", None, "user.reactivate")
+
+
+@router.post("/users/{uid}/mfa-reset")
+def mfa_reset(uid: int, admin: dict = Depends(admin_only)):
+    """Agent qui a perdu son téléphone : la double authentification est retirée, il pourra la réactiver."""
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        c.execute("UPDATE users SET mfa_enabled=0, mfa_secret=NULL WHERE id=?", (uid,))
+        auth_tokens.revoke_all(c, uid)
+        db.audit(c, admin["email"], "mfa.reset", str(uid), t["email"])
+        return db.row_to_user(c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone())
 
 
 @router.put("/users/{uid}/govs")

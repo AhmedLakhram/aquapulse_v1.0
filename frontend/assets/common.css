@@ -38,6 +38,7 @@ textarea{resize:vertical;min-height:70px}
 .tabs button{flex:1;padding:11px 8px;border:0;background:none;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
 .tabs button.active{color:var(--navy);border-bottom-color:var(--teal)}
 .tp{display:none}.tp.active{display:block}
+[hidden]{display:none!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--text)}
 .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}

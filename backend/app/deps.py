@@ -8,7 +8,9 @@ report_limiter = RateLimiter(limit=10, window_s=3600)       # signalements / heu
 login_limiter = RateLimiter(limit=10, window_s=60)          # tentatives / minute / IP
 login_fail_limiter = RateLimiter(limit=5, window_s=900)     # échecs / 15 min / e-mail
 register_limiter = RateLimiter(limit=20, window_s=3600)     # inscriptions / heure / IP
-ALL_LIMITERS = (report_limiter, login_limiter, login_fail_limiter, register_limiter)
+email_limiter = RateLimiter(limit=5, window_s=3600)         # e-mails (vérification, mot de passe) : par IP et par adresse
+refresh_limiter = RateLimiter(limit=60, window_s=60)        # renouvellements de session / minute / IP
+ALL_LIMITERS = (report_limiter, login_limiter, login_fail_limiter, register_limiter, email_limiter, refresh_limiter)
 
 # Sert à faire le même travail de calcul quand l'e-mail n'existe pas (anti-énumération par le temps de réponse)
 DUMMY_HASH = hash_password("mot-de-passe-factice-pour-le-timing")

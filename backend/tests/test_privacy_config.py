@@ -60,6 +60,12 @@ def prod(monkeypatch):
     for k in ("AQUAPULSE_SEED", "AQUAPULSE_DEMO_USERS", "AQUAPULSE_CORS_ORIGINS"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("AQUAPULSE_SECRET", "x" * 40)
+    monkeypatch.setenv("AQUAPULSE_MAIL_BACKEND", "smtp")
+    monkeypatch.setenv("AQUAPULSE_SMTP_HOST", "smtp.exemple.tn")
+    monkeypatch.setenv("AQUAPULSE_MAIL_FROM", "AquaPulse <ne-pas-repondre@exemple.tn>")
+    monkeypatch.setenv("AQUAPULSE_PUBLIC_URL", "https://aquapulse.exemple.tn")
+    for k in ("AQUAPULSE_COOKIE_SAMESITE", "AQUAPULSE_COOKIE_SECURE", "AQUAPULSE_REQUIRE_EMAIL_VERIFICATION"):
+        monkeypatch.delenv(k, raising=False)
     return monkeypatch
 
 
@@ -68,15 +74,26 @@ def test_production_disables_demo_data_by_default(prod):
     settings.check()
 
 
+def test_production_secures_sessions_by_default(prod):
+    assert settings.email_verification_required() is True
+    assert settings.cookie_secure() is True
+
+
 @pytest.mark.parametrize("var,value,expected", [
     ("AQUAPULSE_SECRET", "court", "AQUAPULSE_SECRET"),
     ("AQUAPULSE_SEED", "1", "AQUAPULSE_SEED"),
     ("AQUAPULSE_DEMO_USERS", "1", "AQUAPULSE_DEMO_USERS"),
     ("AQUAPULSE_CORS_ORIGINS", "*", "« * »"),
     ("AQUAPULSE_CORS_ORIGINS", "http://site.tn", "non HTTPS"),
+    ("AQUAPULSE_MAIL_BACKEND", "console", "AQUAPULSE_MAIL_BACKEND=smtp"),
+    ("AQUAPULSE_SMTP_HOST", "", "AQUAPULSE_SMTP_HOST"),
+    ("AQUAPULSE_PUBLIC_URL", "http://aquapulse.tn", "AQUAPULSE_PUBLIC_URL"),
+    ("AQUAPULSE_COOKIE_SECURE", "0", "AQUAPULSE_COOKIE_SECURE"),
 ])
 def test_production_refuses_dangerous_settings(prod, var, value, expected):
     prod.setenv(var, value)
+    if var == "AQUAPULSE_COOKIE_SECURE":
+        prod.setenv("AQUAPULSE_COOKIE_SAMESITE", "none")
     with pytest.raises(settings.ConfigError) as err:
         settings.check()
     assert expected in str(err.value)

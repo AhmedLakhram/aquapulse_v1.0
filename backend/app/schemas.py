@@ -68,11 +68,48 @@ class RegisterAgentIn(RegisterIn):
 class LoginIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
+    otp: str | None = Field(default=None, max_length=12)          # code de double authentification
+    # web : jeton de renouvellement en cookie HttpOnly · mobile : renvoyé dans la réponse (stockage sécurisé)
+    client: Literal["web", "mobile"] = "web"
 
     @field_validator("email", mode="before")
     @classmethod
     def _e(cls, v):
         return _norm(v).lower() if isinstance(v, str) else v
+
+
+class EmailIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _e(cls, v):
+        return _norm(v).lower() if isinstance(v, str) else v
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str | None = Field(default=None, min_length=20, max_length=200)
+
+
+class ResetPasswordIn(TokenIn):
+    password: str = Field(max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _p(cls, v):
+        return _check_password(v)
+
+
+class MfaCodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class MfaDisableIn(MfaCodeIn):
+    password: str = Field(min_length=1, max_length=200)
 
 
 class ReportIn(BaseModel):
