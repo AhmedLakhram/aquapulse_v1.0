@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, settings
 from .realtime import hub
-from .routers import admin, agent, auth, operations, public
+from .routers import admin, agent, attachments, auth, operations, public
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -47,6 +47,7 @@ app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(agent.router)
 app.include_router(operations.router)
+app.include_router(attachments.router)
 app.include_router(admin.router)
 
 

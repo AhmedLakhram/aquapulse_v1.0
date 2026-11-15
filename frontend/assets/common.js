@@ -36,17 +36,20 @@ const AP = (() => {
     return refreshing;
   }
 
+  // opts.file : envoie un fichier brut (photo) ; opts.blob : renvoie le fichier reçu (photo protégée)
   async function api(path, opts = {}, retried = false) {
     const headers = {};
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.file) headers['Content-Type'] = opts.file.type || 'application/octet-stream';
     const s = session();
     if (s && opts.auth !== false) headers.Authorization = 'Bearer ' + s.token;
     let r;
     try {
       r = await fetch(path, {method: opts.method || 'GET', headers, credentials: 'include',
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined});
+        body: opts.file || (opts.body !== undefined ? JSON.stringify(opts.body) : undefined)});
     } catch (e) { throw Object.assign(new Error('Serveur injoignable.'), {status: 0}); }
     let data = null;
+    if (opts.blob && r.ok) return r.blob();
     try { data = await r.json(); } catch (e) {}
     if (r.status === 401 && s && opts.auth !== false && !retried && await refresh()) return api(path, opts, true);
     if (!r.ok) {
@@ -104,5 +107,24 @@ const AP = (() => {
     open();
   }
 
-  return {esc, session, setSession, homeFor, api, logout, safeNext, guard, fmt, ago, toast, live};
+  // Affiche les photos protégées : <img data-src="/api/attachments/…/file"> → chargées avec la session
+  const photoCache = new Map();
+  async function photos(rootEl) {
+    for (const img of (rootEl || document).querySelectorAll('img[data-src]')) {
+      const src = img.dataset.src; img.removeAttribute('data-src');
+      try {
+        if (!photoCache.has(src)) photoCache.set(src, URL.createObjectURL(await api(src, {blob: true})));
+        img.src = photoCache.get(src);
+      } catch (e) { img.alt = 'Photo indisponible'; }
+    }
+  }
+  const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  function checkPhoto(f) {
+    if (!f) return null;
+    if (!PHOTO_TYPES.includes(f.type)) return 'Format non accepté : photo JPEG, PNG ou WebP uniquement';
+    if (f.size > 8 * 1024 * 1024) return 'Photo trop lourde (8 Mo au maximum)';
+    return null;
+  }
+
+  return {esc, session, setSession, homeFor, api, logout, safeNext, guard, fmt, ago, toast, live, photos, checkPhoto};
 })();

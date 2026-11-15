@@ -48,3 +48,6 @@ desktop.ini
 .claude/settings.local.json
 .pytest_tmp/
 .claude/launch.json
+
+# Pièces jointes (stockage local, phase 3)
+backend/uploads/

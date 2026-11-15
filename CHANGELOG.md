@@ -2,6 +2,31 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 3 : photos et pièces jointes
+**Nettoyage des photos** (`app/media.py`, nouvelle dépendance **Pillow**)
+- Chaque photo est décodée puis **réencodée en WebP** : rien n'est recopié des métadonnées (EXIF dont la **position GPS**, modèle du téléphone, XMP, profils). Vérifié par un test sur une vraie photo JPEG contenant des coordonnées GPS.
+- Le type est vérifié **sur le contenu** et non sur le nom : JPEG, PNG ou WebP seulement ; un PNG annoncé comme JPEG, un PDF ou un script sont refusés. 8 Mo au maximum (lecture arrêtée dès le dépassement), 40 millions de pixels au maximum (protection contre les « bombes de décompression »).
+- L'orientation du téléphone est appliquée aux pixels, et l'image est réduite à 2560 px au plus (Green IT).
+
+**Stockage privé** (`app/storage.py`)
+- Les fichiers sont rangés hors du site (`backend/uploads/`, hors de Git, réglable par `AQUAPULSE_UPLOAD_DIR`) sous un nom aléatoire choisi par le serveur. Ils ne sont **jamais servis comme fichiers statiques** : `GET /api/attachments/{id}/file` vérifie la session et les droits à chaque lecture.
+- Interface prête pour un bucket privé Supabase Storage (phase 8, `AQUAPULSE_STORAGE`).
+
+**Droits** (`/api/incidents/{id}/attachments`)
+- Citoyen ayant signalé ou confirmé l'incident : peut joindre jusqu'à 5 photos tant que l'incident est ouvert ; ses photos ne sont **vues que par les agents** (jamais par les autres citoyens).
+- Agents habilités : voient toutes les photos de l'incident, ajoutent des photos internes ou visibles des citoyens concernés (preuve de réparation), et peuvent supprimer une photo (modération). 20 photos au maximum par incident, 30 envois par heure et par compte.
+- Chaque ajout et suppression va dans l'historique de l'incident et au journal d'audit.
+
+**Base** : révision Alembic `0005` (table `attachments` : clé de stockage, type, taille, dimensions, empreinte SHA-256, visibilité, légende).
+
+**Site**
+- Espace agent : bloc « Photos » (vignettes, ajout avec légende et visibilité, suppression).
+- Carte : photo facultative dans le formulaire de signalement ; photos et ajout de photo dans « Suivi de mon signalement ».
+- `common.js` : envoi d'un fichier brut et affichage des photos protégées (chargées avec la session).
+- Arabe : 30 nouveaux textes et 3 phrases variables dans `i18n-ar.js`.
+
+**Vérifications** : nouveau `tests/test_attachments.py` (8 cas). **124/124 sur SQLite et 124/124 sur PostgreSQL.** Envoi et affichage d'une photo vérifiés dans le navigateur.
+
 ### 2026-11-15 — Phase 3, étape 2 : équipes, interventions, commentaires
 **Équipes** (`/api/teams`) : chaque équipe appartient à un organisme (STEG ou SONEDE), éventuellement à un gouvernorat. Les agents créent et désactivent les équipes de leur organisme (dans leur périmètre) ; l'administrateur choisit l'organisme. Nom unique par organisme, sans tenir compte des majuscules ni des accents. `GET /api/agent/colleagues` liste les agents actifs du même organisme (sans leur e-mail), pour choisir le responsable.
 

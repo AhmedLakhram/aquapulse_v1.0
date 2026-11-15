@@ -46,6 +46,11 @@
 .cmt{font-size:13px;padding:8px 10px;border-radius:8px;background:#f2f6fa;margin-bottom:6px}
 .cmt.pub{background:#e7f6ef}.cmt small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:2px}
 .chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0 8px}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:8px}
+.pics figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#f2f6fa;font-size:11.5px}
+.pics img{display:block;width:100%;height:90px;object-fit:cover;background:#dfe7ef}
+.pics figcaption{padding:4px 6px;color:var(--muted)}
+.pics button{border:0;background:none;color:#b3261e;cursor:pointer;font-size:11.5px;padding:0}
 .pin{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:1000px){.cols{grid-template-columns:1fr}.listbox{max-height:340px}}
 </style>
@@ -286,11 +291,46 @@ function renderEditor() {
       <div class="acts">${i.next.map(to => `<button class="btn ${to === 'rejected' ? 'danger' : to === 'resolved' ? '' : 'sec'}" onclick="go('${to}')">${esc(GO(i.state, to))}</button>`).join('')}</div>
     </div>` : ''}
     <p class="hint" style="margin-top:10px">Les citoyens qui ont signalé cet incident sont prévenus des changements de statut, de confirmation et de délai.</p>`}
-    ${i.src !== 'ai' ? '<div class="ops" id="ops"></div><div class="ops" id="cmts"></div>' : ''}
+    ${i.src !== 'ai' ? '<div class="ops" id="ops"></div><div class="ops" id="pics"></div><div class="ops" id="cmts"></div>' : ''}
     <div class="hist" id="hist"></div>`;
   loadHistory(i.id);
-  if (i.src !== 'ai') { loadOps(i); loadComments(i.id); }
+  if (i.src !== 'ai') { loadOps(i); loadPhotos(i.id); loadComments(i.id); }
 }
+
+/* ---------- Photos (stockage privé, métadonnées GPS supprimées par le serveur) ---------- */
+async function loadPhotos(id) {
+  let list;
+  try { list = await AP.api(`/api/incidents/${id}/attachments`); } catch (e) { return; }
+  if (SEL !== id || !$('pics')) return;
+  $('pics').innerHTML = `<h4>Photos</h4>
+    ${list.length ? `<div class="pics">${list.map(a => `<figure>
+      <a href="#" onclick="openPhoto(this);return false"><img data-src="${a.url}" alt="Photo" loading="lazy"></a>
+      <figcaption><span>${a.uploader_role === 'citizen' ? 'Citoyen' : 'Organisme'}</span> · <span>${a.visibility === 'reporters' ? 'Visible des citoyens concernés' : 'Interne'}</span>
+        ${a.caption ? `<br><span translate="no">${esc(a.caption)}</span>` : ''}<br><button onclick="delPhoto(${a.id})">Supprimer</button></figcaption></figure>`).join('')}</div>`
+      : '<p class="hint">Aucune photo.</p>'}
+    <div class="grid2">
+      <div class="field"><label for="phFile">Ajouter une photo (JPEG, PNG, WebP · 8 Mo)</label><input id="phFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="field"><label for="phCap">Légende</label><input id="phCap" type="text" maxlength="200"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="phPub"> <span>Visible par les citoyens qui ont signalé l'incident</span></label>
+    <p class="hint">La position GPS et les autres informations cachées de la photo sont supprimées à l'envoi.</p>
+    <div class="acts"><button class="btn sec" onclick="addPhoto(${id})">Envoyer la photo</button></div>`;
+  AP.photos($('pics'));
+}
+async function addPhoto(id) {
+  const f = $('phFile').files[0];
+  if (!f) return toast('Choisissez une photo.', true);
+  const bad = AP.checkPhoto(f); if (bad) return toast(bad, true);
+  const q = new URLSearchParams({visibility: $('phPub').checked ? 'reporters' : 'agents', caption: $('phCap').value.trim()});
+  try { await AP.api(`/api/incidents/${id}/attachments?${q}`, {method: 'POST', file: f}); toast('Photo ajoutée.'); loadPhotos(id); loadHistory(id); }
+  catch (e) { toast(e.message, true); }
+}
+async function delPhoto(aid) {
+  if (!confirm('Supprimer définitivement cette photo ?')) return;
+  try { await AP.api(`/api/attachments/${aid}`, {method: 'DELETE'}); toast('Photo supprimée.'); loadPhotos(SEL); loadHistory(SEL); }
+  catch (e) { toast(e.message, true); }
+}
+function openPhoto(a) { const src = a.querySelector('img').src; if (src) window.open(src, '_blank', 'noopener'); }
 
 /* ---------- Intervention, équipes ---------- */
 let TEAMS = [], MATES = [];
@@ -384,7 +424,7 @@ async function go(to) {
 }
 const EVT = {created: 'Création', state: 'Changement de statut', update: 'Modification', confirm: 'Confirmé par un citoyen'};
 const FIELD = {eta: 'délai', level: 'niveau', src: 'source', description: 'description', intervention: 'intervention créée',
-  team: 'équipe', lead: 'responsable', eta_at: 'fin prévue'};
+  team: 'équipe', lead: 'responsable', eta_at: 'fin prévue', photo: 'photo'};
 async function loadHistory(id) {
   let h;
   try { h = await AP.api(`/api/incidents/${id}/history`); } catch (e) { return; }

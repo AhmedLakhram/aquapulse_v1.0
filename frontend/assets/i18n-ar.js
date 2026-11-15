@@ -709,7 +709,38 @@ text: {
 "Une équipe porte déjà ce nom": "يوجد فريق بهذا الاسم",
 "Date prévue hors limites (de hier à un an)": "التاريخ المتوقع خارج الحدود (من الأمس إلى سنة)",
 "Commentaires réservés aux personnes ayant signalé cet incident": "التعليقات مخصصة للأشخاص الذين أبلغوا عن هذا الحادث",
-"Cet incident est clos : faites un nouveau signalement si le problème continue": "هذا الحادث مغلق: قدّم بلاغًا جديدًا إذا استمر المشكل"
+"Cet incident est clos : faites un nouveau signalement si le problème continue": "هذا الحادث مغلق: قدّم بلاغًا جديدًا إذا استمر المشكل",
+/* ---------- Phase 3 : photos ---------- */
+"Photos": "الصور",
+"Photo": "صورة",
+"photo": "صورة",
+"Aucune photo.": "لا توجد صور.",
+"Organisme": "المؤسسة",
+"Supprimer": "حذف",
+"Ajouter une photo (JPEG, PNG, WebP · 8 Mo)": "إضافة صورة (JPEG أو PNG أو WebP · 8 ميغابايت)",
+"Légende": "تعليق على الصورة",
+"La position GPS et les autres informations cachées de la photo sont supprimées à l'envoi.": "يتم حذف الموقع الجغرافي وبقية المعلومات المخفية في الصورة عند الإرسال.",
+"Envoyer la photo": "إرسال الصورة",
+"Choisissez une photo.": "اختر صورة.",
+"Photo ajoutée.": "تمت إضافة الصورة.",
+"Supprimer définitivement cette photo ?": "حذف هذه الصورة نهائيًا؟",
+"Photo supprimée.": "تم حذف الصورة.",
+"Photo indisponible": "الصورة غير متوفرة",
+"Photo (facultative)": "صورة (اختيارية)",
+"Vue seulement par les agents de l'organisme. La position GPS cachée dans la photo est supprimée.": "لا يراها إلا أعوان المؤسسة. يتم حذف الموقع الجغرافي المخفي في الصورة.",
+"Ajouter une photo": "إضافة صورة",
+"Photo envoyée à l'organisme.": "تم إرسال الصورة إلى المؤسسة.",
+"Format non accepté : photo JPEG, PNG ou WebP uniquement": "صيغة غير مقبولة: صور JPEG أو PNG أو WebP فقط",
+"Photo trop lourde (8 Mo au maximum)": "الصورة كبيرة جدًا (8 ميغابايت كحد أقصى)",
+"Le contenu du fichier ne correspond pas à son type": "محتوى الملف لا يطابق نوعه",
+"Fichier illisible : ce n'est pas une image valide": "ملف غير مقروء: ليس صورة صالحة",
+"Image trop grande": "الصورة كبيرة جدًا",
+"Fichier vide": "ملف فارغ",
+"Trop de photos envoyées. Réessayez plus tard.": "تم إرسال صور كثيرة. أعد المحاولة لاحقًا.",
+"Photos réservées aux personnes ayant signalé cet incident": "الصور مخصصة للأشخاص الذين أبلغوا عن هذا الحادث",
+"Vous ne pouvez supprimer que vos propres photos": "لا يمكنك حذف إلا صورك",
+"Photo introuvable": "الصورة غير موجودة",
+"Légende trop longue (200 caractères au maximum)": "التعليق طويل جدًا (200 حرف كحد أقصى)"
 },
 
 /* Phrases avec une partie variable */
@@ -729,7 +760,10 @@ patterns: [
   [/^(\d+) utilisateurs concernés$/, "$1 مستخدمًا معنيًا"],
   [/^Indice de risque : (\d+)\/100\.?$/, "مؤشر الخطر: $1/100"],
   [/^Passage de « (.+) » à « (.+) » non autorisé$/, "الانتقال من «$1» إلى «$2» غير مسموح"],
-  [/^L'incident est déjà « (.+) »$/, "الحادث بالفعل في حالة «$1»"]
+  [/^L'incident est déjà « (.+) »$/, "الحادث بالفعل في حالة «$1»"],
+  [/^(\d+) photos au maximum par personne pour un incident$/, "$1 صور كحد أقصى لكل شخص في حادث واحد"],
+  [/^(\d+) photos au maximum par incident$/, "$1 صورة كحد أقصى لكل حادث"],
+  [/^Signalement enregistré, mais la photo n'a pas pu être envoyée : (.+)$/, "تم تسجيل البلاغ، لكن تعذّر إرسال الصورة: $1"]
 ],
 
 /* Remplacements à l'intérieur d'une phrase composée */

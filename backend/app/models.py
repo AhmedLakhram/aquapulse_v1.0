@@ -5,7 +5,8 @@ le suivent révision par révision :
 - 0001 : exactement les 6 tables de la v0.3 (mêmes noms, colonnes, contraintes, index) ;
 - 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement) ;
 - 0003 : cycle de vie des incidents (incidents.state, incident_events) ;
-- 0004 : opérations (teams, interventions, comments, incidents.eta_at).
+- 0004 : opérations (teams, interventions, comments, incidents.eta_at) ;
+- 0005 : pièces jointes (attachments).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -216,6 +217,27 @@ comments = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_comments_incident", comments.c.incident_id, comments.c.created_at)
+
+# ---------- Révision 0005 : pièces jointes ----------
+attachments = Table(
+    "attachments", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("incident_id", Integer, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False),
+    Column("uploader_id", Integer, ForeignKey("users.id", ondelete="SET NULL")),
+    Column("uploader_role", Text, nullable=False),
+    Column("storage_key", Text, nullable=False, unique=True),     # fichier dans app/storage.py
+    Column("mime", Text, nullable=False),
+    Column("size", Integer, nullable=False),
+    Column("width", Integer),
+    Column("height", Integer),
+    Column("sha256", Text, nullable=False),
+    Column("visibility", Text, nullable=False, server_default=text("'agents'")),
+    Column("caption", Text, nullable=False, server_default=text("''")),
+    Column("created_at", Millis, nullable=False),
+    CheckConstraint("visibility IN ('agents','reporters')", name="ck_attachments_visibility"),
+    sqlite_autoincrement=True,
+)
+Index("idx_attachments_incident", attachments.c.incident_id)
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

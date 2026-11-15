@@ -7,6 +7,8 @@ from pathlib import Path
 # Environnement de test isolé, défini AVANT l'import de l'application
 _tmp = tempfile.mkdtemp()
 os.environ["AQUAPULSE_DB"] = str(Path(_tmp) / "test.db")
+os.environ["AQUAPULSE_UPLOAD_DIR"] = str(Path(_tmp) / "uploads")
+os.environ.pop("AQUAPULSE_STORAGE", None)
 # Tests sur PostgreSQL : AQUAPULSE_TEST_DATABASE_URL=postgresql+psycopg://…/aquapulse_test (voir infra/).
 # La base doit s'appeler *_test : ses tables AquaPulse sont supprimées au début de chaque lancement.
 _PG = os.environ.get("AQUAPULSE_TEST_DATABASE_URL")

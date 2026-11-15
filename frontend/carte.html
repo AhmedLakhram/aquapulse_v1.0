@@ -167,6 +167,8 @@ textarea{resize:vertical;min-height:76px}
     <div class="field"><label for="rNet">Type de réseau</label>
       <select id="rNet"><option value="elec">⚡ Coupure d'électricité</option><option value="water">💧 Coupure d'eau</option><option value="leak">💧 Fuite d'eau</option></select></div>
     <div class="field"><label for="rDesc">Description</label><textarea id="rDesc" placeholder="Que constatez-vous ? Depuis quand ?"></textarea></div>
+    <div class="field"><label for="rPhoto">Photo (facultative)</label><input id="rPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+      <div class="hint">Vue seulement par les agents de l'organisme. La position GPS cachée dans la photo est supprimée.</div></div>
     <div class="field"><label>Localisation</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line sm" type="button" onclick="pickLocation()">📍 Choisir sur la carte</button>
       <button class="btn line sm" type="button" onclick="useGps()">Utiliser ma position GPS</button></div>
@@ -389,8 +391,9 @@ function openDetail(id) {
 /* Suivi de mes signalements : étapes et messages de l'organisme, réponse possible tant que l'incident est ouvert */
 let MY_REPORTS = new Set();
 async function loadFollow(id) {
-  let h, msgs;
-  try { [h, msgs] = await Promise.all([AP.api(`/api/incidents/${id}/history`), AP.api(`/api/incidents/${id}/comments`)]); }
+  let h, msgs, pics;
+  try { [h, msgs, pics] = await Promise.all([AP.api(`/api/incidents/${id}/history`), AP.api(`/api/incidents/${id}/comments`),
+                                             AP.api(`/api/incidents/${id}/attachments`)]); }
   catch (e) { return; }
   const box = document.getElementById("follow");
   if (!box || detail.dataset.id != id) return;
@@ -398,9 +401,18 @@ async function loadFollow(id) {
   const open = OPEN_STATES.includes(h.state);
   box.innerHTML = `<h6>Suivi de mon signalement</h6>
     ${h.events.map(e => `<div class="row"><span translate="no">${when(e.at)}</span><b>${esc(e.to_label || "")}</b></div>${e.note ? `<div class="hint" translate="no">${esc(e.note)}</div>` : ""}`).join("")}
+    ${pics.length ? `<h6>Photos</h6><div style="display:flex;gap:6px;flex-wrap:wrap">${pics.map(a => `<img data-src="${a.url}" alt="Photo" style="width:96px;height:72px;object-fit:cover;border-radius:6px;background:#dfe7ef">`).join("")}</div>` : ""}
     ${msgs.length ? `<h6>Messages</h6>` + msgs.map(m => `<div class="note"><small><span translate="no">${when(m.created_at)}</span> · <span>${esc(m.author)}</span></small><br><span translate="no">${esc(m.body)}</span></div>`).join("") : ""}
     ${open ? `<div class="field" style="margin-top:8px"><label for="fBody">Ajouter une information pour l'organisme</label><textarea id="fBody" maxlength="1000" rows="2"></textarea></div>
-      <button class="btn sm" onclick="sendFollow(${id})">Envoyer</button>` : ""}`;
+      <button class="btn sm" onclick="sendFollow(${id})">Envoyer</button>
+      <div class="field" style="margin-top:8px"><label for="fPhoto">Ajouter une photo</label><input id="fPhoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="sendFollowPhoto(${id})"></div>` : ""}`;
+  AP.photos(box);
+}
+async function sendFollowPhoto(id) {
+  const f = document.getElementById("fPhoto").files[0];
+  const bad = AP.checkPhoto(f); if (bad) return toast(bad, true);
+  try { await AP.api(`/api/incidents/${id}/attachments`, {method: "POST", file: f}); toast("Photo envoyée à l'organisme."); loadFollow(id); }
+  catch (e) { toast(e.message, true); }
 }
 async function sendFollow(id) {
   const body = (document.getElementById("fBody").value || "").trim();
@@ -481,9 +493,16 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { closeRepor
 async function submitReport() {
   if (!pickedLatLng) { toast("Choisissez d'abord une position."); return; }
   const type = rNet.value, ll = pickedLatLng;
+  const photo = document.getElementById("rPhoto").files[0];
+  const bad = AP.checkPhoto(photo); if (bad) { toast(bad, true); return; }
   if (online) {
     try {
       const res = await AP.api("/api/reports", {method: "POST", body: {type, description: rDesc.value.trim(), lat: ll[0], lng: ll[1]}});
+      if (photo) {
+        try { await AP.api(`/api/incidents/${res.incident.id}/attachments`, {method: "POST", file: photo}); }
+        catch (e) { toast("Signalement enregistré, mais la photo n'a pas pu être envoyée : " + e.message, true); }
+      }
+      document.getElementById("rPhoto").value = "";
       closeReport(); map.flyTo(ll, 12); APData.invalidate(); await loadData(true);
       toast(res.merged ? "Votre signalement a été ajouté à un incident déjà signalé à proximité." : "Signalement enregistré. Il reste « non confirmé » jusqu'à vérification.");
     } catch (e) {
