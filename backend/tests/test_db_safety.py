@@ -13,6 +13,8 @@ def test_foreign_users_table_is_never_modified(tmp_path, monkeypatch):
     raw.execute("INSERT INTO users(login, hash) VALUES('sami', 'abc')")
     raw.commit(); raw.close()
 
+    monkeypatch.setattr(db, "DATABASE_URL", None)   # ce test vise SQLite
+
     monkeypatch.setattr(db, "DB_PATH", str(path))
     with pytest.raises(db.IncompatibleDatabase) as err:
         db.init_db()
@@ -26,6 +28,7 @@ def test_foreign_users_table_is_never_modified(tmp_path, monkeypatch):
 
 
 def test_init_is_idempotent_on_its_own_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DATABASE_URL", None)   # ce test vise SQLite
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ap.db"))
     monkeypatch.setenv("AQUAPULSE_ADMIN_PASSWORD", "Admin-pass-123")
     db.init_db()

@@ -83,6 +83,7 @@ def test_production_refuses_dangerous_settings(prod, var, value, expected):
 
 
 def test_production_never_prints_a_generated_admin_password(prod, tmp_path, capsys):
+    prod.setattr(db, "DATABASE_URL", None)   # ce test vise SQLite
     prod.setattr(db, "DB_PATH", str(tmp_path / "prod.db"))
     prod.delenv("AQUAPULSE_ADMIN_PASSWORD", raising=False)
     with pytest.raises(settings.ConfigError):

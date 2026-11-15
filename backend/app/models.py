@@ -1,0 +1,126 @@
+"""Tables d'AquaPulse décrites avec SQLAlchemy 2.
+
+Ce fichier est la référence du schéma. Les migrations Alembic (`backend/migrations/versions/`)
+le suivent révision par révision :
+- 0001 : exactement les 6 tables de la v0.3 (mêmes noms, colonnes, contraintes, index) ;
+
+Types :
+- horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
+- latitude / longitude → DOUBLE PRECISION sous PostgreSQL, REAL sous SQLite (identique à la v0.3).
+"""
+from sqlalchemy import (REAL, BigInteger, CheckConstraint, Column, Float, ForeignKey, Index, Integer,
+                        MetaData, Table, Text, text)
+
+metadata = MetaData()
+
+# INTEGER sous SQLite (alias de rowid, comme en v0.3), BIGINT ailleurs
+Millis = BigInteger().with_variant(Integer(), "sqlite")
+Coord = Float().with_variant(REAL(), "sqlite")
+
+incidents = Table(
+    "incidents", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("net", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("src", Text, nullable=False),
+    Column("gov", Text, nullable=False),
+    Column("place", Text, nullable=False),
+    Column("lat", Coord, nullable=False),
+    Column("lng", Coord, nullable=False),
+    Column("level", Text, nullable=False),
+    Column("users", Integer, nullable=False, server_default=text("0")),
+    Column("eta", Text, nullable=False, server_default=text("'Non estimé'")),
+    Column("status", Text, nullable=False),
+    Column("description", Text, nullable=False, server_default=text("''")),
+    Column("agent", Text),
+    Column("prob", Integer),
+    Column("created_at", Millis, nullable=False),
+    Column("updated_at", Millis, nullable=False),
+    CheckConstraint("net IN ('elec','water')", name="ck_incidents_net"),
+    CheckConstraint("src IN ('official','confirmed','citizen','ai')", name="ck_incidents_src"),
+    CheckConstraint("level IN ('low','mid','high')", name="ck_incidents_level"),
+    sqlite_autoincrement=True,
+)
+Index("idx_inc_lookup", incidents.c.src, incidents.c.net, incidents.c.created_at)
+
+users = Table(
+    "users", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("email", Text, nullable=False, unique=True),
+    Column("name", Text, nullable=False),
+    Column("pw_hash", Text, nullable=False),
+    Column("salt", Text, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("matricule", Text),
+    Column("status", Text, nullable=False),
+    Column("govs", Text, nullable=False, server_default=text("''")),
+    Column("created_at", Millis, nullable=False),
+    Column("reviewed_by", Text),
+    Column("reviewed_at", Millis),
+    Column("review_note", Text),
+    CheckConstraint("role IN ('citizen','steg','sonede','admin')", name="ck_users_role"),
+    CheckConstraint("status IN ('active','pending','rejected','suspended')", name="ck_users_status"),
+    sqlite_autoincrement=True,
+)
+_MATRICULE_WHERE = text("matricule IS NOT NULL AND status != 'rejected'")
+Index("idx_users_matricule", users.c.role, users.c.matricule, unique=True,
+      sqlite_where=_MATRICULE_WHERE, postgresql_where=_MATRICULE_WHERE)
+
+reporters = Table(
+    "reporters", metadata,
+    Column("incident_id", Integer, ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+)
+
+notifications = Table(
+    "notifications", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("incident_id", Integer),
+    Column("message", Text, nullable=False),
+    Column("created_at", Millis, nullable=False),
+    Column("is_read", Integer, nullable=False, server_default=text("0")),
+    sqlite_autoincrement=True,
+)
+Index("idx_notif_user", notifications.c.user_id, notifications.c.is_read)
+
+scheduled = Table(
+    "scheduled", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("net", Text, nullable=False),
+    Column("gov", Text, nullable=False),
+    Column("place", Text, nullable=False),
+    Column("starts_at", Millis, nullable=False),
+    Column("ends_at", Millis, nullable=False),
+    Column("why", Text, nullable=False),
+    Column("lat", Coord, nullable=False),
+    Column("lng", Coord, nullable=False),
+    Column("created_at", Millis, nullable=False),
+    CheckConstraint("net IN ('elec','water')", name="ck_scheduled_net"),
+    sqlite_autoincrement=True,
+)
+
+audit = Table(
+    "audit", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("ts", Millis, nullable=False),
+    Column("username", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("target", Text),
+    Column("detail", Text),
+    sqlite_autoincrement=True,
+)
+
+# Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
+LEGACY_COLUMNS = {
+    "incidents": ["id", "net", "kind", "src", "gov", "place", "lat", "lng", "level", "users", "eta", "status",
+                  "description", "agent", "prob", "created_at", "updated_at"],
+    "reporters": ["incident_id", "user_id"],
+    "notifications": ["id", "user_id", "incident_id", "message", "created_at", "is_read"],
+    "scheduled": ["id", "net", "gov", "place", "starts_at", "ends_at", "why", "lat", "lng", "created_at"],
+    "users": ["id", "email", "name", "pw_hash", "salt", "role", "matricule", "status", "govs", "created_at",
+              "reviewed_by", "reviewed_at", "review_note"],
+    "audit": ["id", "ts", "username", "action", "target", "detail"],
+}
+# Ordre de copie qui respecte les clés étrangères
+TABLE_ORDER = ["users", "incidents", "reporters", "notifications", "scheduled", "audit"]

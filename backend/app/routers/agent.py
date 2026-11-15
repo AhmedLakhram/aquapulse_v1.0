@@ -51,15 +51,15 @@ def publish_incident(body: IncidentIn, user: dict = Depends(agent_only)):
     check_scope(user, body.net, body.gov)
     now = db.now_ms()
     with db.conn() as c:
-        cur = c.execute(
+        new_id = c.insert(
             """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,description,agent,created_at,updated_at)
                VALUES(?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)""",
             (body.net, body.kind, body.src, body.gov, body.place, body.lat, body.lng, body.level,
              body.eta, body.status, body.description, agent_label(user), now, now),
         )
-        db.audit(c, user["email"], "incident.create", str(cur.lastrowid), body.kind)
-        row = c.execute("SELECT * FROM incidents WHERE id=?", (cur.lastrowid,)).fetchone()
-    notify({"type": "incident_created", "id": cur.lastrowid})
+        db.audit(c, user["email"], "incident.create", str(new_id), body.kind)
+        row = c.execute("SELECT * FROM incidents WHERE id=?", (new_id,)).fetchone()
+    notify({"type": "incident_created", "id": new_id})
     return db.row_to_incident(row)
 
 
@@ -87,11 +87,11 @@ def update_incident(incident_id: int, body: IncidentPatch, user: dict = Depends(
 def publish_scheduled(body: ScheduledIn, user: dict = Depends(agent_only)):
     check_scope(user, body.net, body.gov)
     with db.conn() as c:
-        cur = c.execute(
+        new_id = c.insert(
             "INSERT INTO scheduled(net,gov,place,starts_at,ends_at,why,lat,lng,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
             (body.net, body.gov, body.place, body.starts_at, body.ends_at, body.why, body.lat, body.lng, db.now_ms()),
         )
-        db.audit(c, user["email"], "scheduled.create", str(cur.lastrowid), body.place)
-        row = c.execute("SELECT * FROM scheduled WHERE id=?", (cur.lastrowid,)).fetchone()
-    notify({"type": "scheduled_created", "id": cur.lastrowid})
+        db.audit(c, user["email"], "scheduled.create", str(new_id), body.place)
+        row = c.execute("SELECT * FROM scheduled WHERE id=?", (new_id,)).fetchone()
+    notify({"type": "scheduled_created", "id": new_id})
     return db.row_to_scheduled(row)

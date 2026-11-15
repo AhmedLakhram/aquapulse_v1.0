@@ -1,5 +1,4 @@
 """Inscription, connexion et espace personnel."""
-import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -22,7 +21,7 @@ def register_citizen(body: RegisterIn, request: Request):
             if c.execute("SELECT 1 FROM users WHERE email=?", (body.email,)).fetchone():
                 raise HTTPException(409, "Un compte existe déjà avec cet e-mail")
             uid = db.insert_user(c, body.email, body.name, body.password, "citizen")
-    except sqlite3.IntegrityError:
+    except db.IntegrityError:
         raise HTTPException(409, "Un compte existe déjà avec cet e-mail")
     return {"id": uid, "status": "active", "message": "Compte créé. Vous pouvez vous connecter."}
 
@@ -41,7 +40,7 @@ def register_agent(body: RegisterAgentIn, request: Request):
                 raise HTTPException(409, "Ce matricule est déjà associé à un compte")
             uid = db.insert_user(c, body.email, body.name, body.password, body.org, "pending", body.matricule)
             db.audit(c, body.email, "agent.register", str(uid), f"{body.org} {body.matricule}")
-    except sqlite3.IntegrityError:
+    except db.IntegrityError:
         raise HTTPException(409, "Compte ou matricule déjà enregistré")
     return {"id": uid, "status": "pending",
             "message": "Demande envoyée. Votre compte sera activé après validation par l'administrateur."}

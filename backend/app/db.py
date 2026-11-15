@@ -1,89 +1,120 @@
-"""Base SQLite : schéma, accès et données de démonstration."""
+"""Accès à la base : SQLAlchemy 2 (SQLite en local, PostgreSQL en staging/production).
+
+- Le schéma est décrit dans `models.py` et créé/mis à jour par Alembic (`migrations/`).
+- `conn()` ouvre une transaction. Les requêtes restent écrites en SQL (`?` comme marqueur de paramètre),
+  communes à SQLite et PostgreSQL ; elles passeront progressivement en SQLAlchemy Core/ORM (phase 3).
+"""
 import os
+import re
 import secrets
-import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import settings
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import IntegrityError  # noqa: F401  (réexporté pour les routeurs)
+from sqlalchemy.pool import NullPool
+
+from . import models, settings
 from .security import hash_password
 
-DB_PATH = os.environ.get("AQUAPULSE_DB", str(Path(__file__).resolve().parent.parent / "aquapulse.db"))
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = os.environ.get("AQUAPULSE_DB", str(BACKEND_DIR / "aquapulse.db"))
+# PostgreSQL : postgresql+psycopg://utilisateur:motdepasse@hote:5432/base (jamais écrit dans le code)
+DATABASE_URL = os.environ.get("AQUAPULSE_DATABASE_URL") or None
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS incidents(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  net TEXT NOT NULL CHECK(net IN ('elec','water')),
-  kind TEXT NOT NULL,
-  src TEXT NOT NULL CHECK(src IN ('official','confirmed','citizen','ai')),
-  gov TEXT NOT NULL,
-  place TEXT NOT NULL,
-  lat REAL NOT NULL,
-  lng REAL NOT NULL,
-  level TEXT NOT NULL CHECK(level IN ('low','mid','high')),
-  users INTEGER NOT NULL DEFAULT 0,
-  eta TEXT NOT NULL DEFAULT 'Non estimé',
-  status TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  agent TEXT,
-  prob INTEGER,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_inc_lookup ON incidents(src, net, created_at);
-CREATE TABLE IF NOT EXISTS reporters(
-  incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  PRIMARY KEY(incident_id, user_id)
-);
-CREATE TABLE IF NOT EXISTS notifications(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  incident_id INTEGER,
-  message TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  is_read INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read);
-CREATE TABLE IF NOT EXISTS scheduled(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  net TEXT NOT NULL CHECK(net IN ('elec','water')),
-  gov TEXT NOT NULL,
-  place TEXT NOT NULL,
-  starts_at INTEGER NOT NULL,
-  ends_at INTEGER NOT NULL,
-  why TEXT NOT NULL,
-  lat REAL NOT NULL,
-  lng REAL NOT NULL,
-  created_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS users(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  email TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL,
-  pw_hash TEXT NOT NULL,
-  salt TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('citizen','steg','sonede','admin')),
-  matricule TEXT,
-  status TEXT NOT NULL CHECK(status IN ('active','pending','rejected','suspended')),
-  govs TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL,
-  reviewed_by TEXT,
-  reviewed_at INTEGER,
-  review_note TEXT
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_matricule ON users(role, matricule)
-  WHERE matricule IS NOT NULL AND status != 'rejected';
-CREATE TABLE IF NOT EXISTS audit(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ts INTEGER NOT NULL,
-  username TEXT NOT NULL,
-  action TEXT NOT NULL,
-  target TEXT,
-  detail TEXT
-);
-"""
+
+def database_url() -> str:
+    return DATABASE_URL or f"sqlite:///{DB_PATH}"
+
+
+def display_url() -> str:
+    """URL sans mot de passe, pour les messages."""
+    from sqlalchemy.engine import make_url
+    return make_url(database_url()).render_as_string(hide_password=True)
+
+
+_engines: dict[str, Engine] = {}
+
+
+def _sqlite_pragmas(dbapi_conn, _record):
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.close()
+
+
+def engine() -> Engine:
+    url = database_url()
+    if url not in _engines:
+        if url.startswith("sqlite"):
+            # NullPool : une connexion par transaction, comme en v0.3 (pas de fichier gardé ouvert)
+            e = create_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
+            event.listen(e, "connect", _sqlite_pragmas)
+        else:
+            e = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+        _engines[url] = e
+    return _engines[url]
+
+
+class Row(dict):
+    """Ligne de résultat : accès par nom (r["email"]) et par position (r[0]), comme sqlite3.Row."""
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+class Result:
+    def __init__(self, res):
+        self._res = res
+        self._rows = None if not res.returns_rows else [Row(m) for m in res.mappings()]
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows or [])
+
+    def __iter__(self):
+        return iter(self._rows or [])
+
+    def scalar(self):
+        r = self.fetchone()
+        return r[0] if r is not None else None
+
+    @property
+    def rowcount(self):
+        return self._res.rowcount
+
+
+_QMARK = re.compile(r"\?")
+
+
+class Conn:
+    """Enveloppe d'une connexion SQLAlchemy qui garde l'interface de sqlite3 utilisée par les routeurs."""
+
+    def __init__(self, sa_conn: Connection):
+        self.sa = sa_conn
+
+    def execute(self, sql, params=()):
+        if not isinstance(sql, str):
+            return Result(self.sa.execute(sql, params or {}))
+        if isinstance(params, dict):
+            return Result(self.sa.execute(text(sql), params))
+        params = list(params)
+        names = iter(range(len(params)))
+        stmt = _QMARK.sub(lambda _: f":p{next(names)}", sql)
+        return Result(self.sa.execute(text(stmt), {f"p{i}": v for i, v in enumerate(params)}))
+
+    def insert(self, sql: str, params=()) -> int:
+        """INSERT … qui renvoie l'identifiant créé (RETURNING id : SQLite ≥ 3.35 et PostgreSQL)."""
+        return self.execute(sql + " RETURNING id", params).scalar()
+
+    @property
+    def dialect(self) -> str:
+        return self.sa.dialect.name
 
 
 def now_ms() -> int:
@@ -92,17 +123,9 @@ def now_ms() -> int:
 
 @contextmanager
 def conn():
-    c = sqlite3.connect(DB_PATH, timeout=10)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys=ON")
-    try:
-        yield c
-        c.commit()
-    except Exception:
-        c.rollback()
-        raise
-    finally:
-        c.close()
+    """Transaction : validée à la sortie du bloc, annulée en cas d'erreur."""
+    with engine().begin() as sa_conn:
+        yield Conn(sa_conn)
 
 
 def audit(c, username: str, action: str, target: str | None = None, detail: str | None = None) -> None:
@@ -112,40 +135,62 @@ def audit(c, username: str, action: str, target: str | None = None, detail: str 
     )
 
 
-def _columns(c, table: str) -> list[str]:
-    return [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
-
-
 class IncompatibleDatabase(RuntimeError):
     """La base contient déjà une table du même nom mais d'une autre structure."""
 
 
-def _assert_compatible(c) -> None:
-    """Ne modifie jamais une table existante. Si une table AquaPulse (users, incidents, …) existe déjà
-    avec d'autres colonnes — base d'un autre projet, ou ancienne version —, on s'arrête avec un message clair
-    plutôt que d'écraser ou de corrompre des données."""
-    ref = sqlite3.connect(":memory:")
-    ref.executescript(SCHEMA)
-    for (table,) in ref.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
-        expected = {r[1] for r in ref.execute(f"PRAGMA table_info({table})")}
-        actual = set(_columns(c, table))
-        if actual and actual != expected:
+def _existing_columns(e: Engine) -> dict[str, set[str]]:
+    insp = inspect(e)
+    names = set(insp.get_table_names())
+    return {t: {c["name"] for c in insp.get_columns(t)} for t in models.metadata.tables if t in names}
+
+
+def _assert_compatible(e: Engine) -> dict[str, set[str]]:
+    """Ne modifie jamais une table étrangère. Si une table AquaPulse (users, incidents, …) existe déjà
+    avec d'autres colonnes — base d'un autre projet —, on s'arrête avec un message clair plutôt que
+    d'écraser ou de corrompre des données. Une table est reconnue si elle contient au moins les colonnes
+    de la v0.3 et rien d'autre que des colonnes connues d'AquaPulse."""
+    existing = _existing_columns(e)
+    for table, actual in existing.items():
+        expected = set(models.metadata.tables[table].c.keys())
+        legacy = set(models.LEGACY_COLUMNS.get(table, expected))
+        if not (legacy <= actual <= expected):
             raise IncompatibleDatabase(
-                f"La table « {table} » de la base {DB_PATH} existe déjà avec une autre structure "
+                f"La table « {table} » de la base {display_url()} existe déjà avec une autre structure "
                 f"(colonnes : {', '.join(sorted(actual))}). AquaPulse n'y touche pas. "
                 "Utilisez un fichier dédié (variable AQUAPULSE_DB=chemin/aquapulse.db) "
                 "ou, si c'est une ancienne base de démonstration AquaPulse, supprimez-la.")
-    ref.close()
+    return existing
+
+
+def migrate(e: Engine | None = None) -> None:
+    """Met le schéma à jour avec Alembic. Une base créée par la v0.3 (sans table alembic_version)
+    est reconnue et marquée « révision 0001 » avant la mise à jour."""
+    from . import migrations
+    e = e or engine()
+    existing = _assert_compatible(e)
+    legacy = set(models.LEGACY_COLUMNS)
+    if existing and not migrations.current_revision(e):
+        present = set(existing)
+        if present != legacy or any(existing[t] != set(models.LEGACY_COLUMNS[t]) for t in legacy):
+            raise IncompatibleDatabase(
+                f"La base {display_url()} contient une partie seulement des tables AquaPulse "
+                f"({', '.join(sorted(present))}) et aucune version de schéma. AquaPulse n'y touche pas.")
+        migrations.stamp(e, "0001")
+    migrations.upgrade(e)
 
 
 def init_db() -> None:
     settings.check()
+    e = engine()
+    _assert_compatible(e)          # avant toute écriture, même le mode WAL
+    if e.dialect.name == "sqlite":
+        with e.connect() as c:
+            c.exec_driver_sql("PRAGMA journal_mode=WAL")
+    migrate(e)
     with conn() as c:
-        c.execute("PRAGMA journal_mode=WAL")
-        _assert_compatible(c)
-        c.executescript(SCHEMA)
         if settings.seed_enabled():
-            if c.execute("SELECT COUNT(*) FROM incidents").fetchone()[0] == 0:
+            if c.execute("SELECT COUNT(*) FROM incidents").scalar() == 0:
                 seed_incidents(c)
         seed_admin(c)
         if os.environ.get("AQUAPULSE_DEMO_USERS") == "1":
@@ -154,12 +199,11 @@ def init_db() -> None:
 
 def insert_user(c, email, name, password, role, status="active", matricule=None, govs="") -> int:
     h, s = hash_password(password)
-    cur = c.execute(
+    return c.insert(
         """INSERT INTO users(email,name,pw_hash,salt,role,matricule,status,govs,created_at)
            VALUES(?,?,?,?,?,?,?,?,?)""",
         (email, name, h, s, role, matricule, status, govs, now_ms()),
     )
-    return cur.lastrowid
 
 
 def seed_admin(c) -> None:

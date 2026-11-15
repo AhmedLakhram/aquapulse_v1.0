@@ -2,6 +2,14 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 2, étape 2 : SQLAlchemy 2 + Alembic (mêmes tables)
+- `app/models.py` : les 6 tables de la v0.3 décrites avec SQLAlchemy (mêmes noms, colonnes, CHECK, index, index partiel sur le matricule). Horodatages en `BIGINT` et coordonnées en `DOUBLE PRECISION` sous PostgreSQL ; types inchangés sous SQLite.
+- `migrations/` (Alembic) : révision `0001` = schéma v0.3 à l'identique. `alembic upgrade head` depuis `backend/` ; l'URL vient de `AQUAPULSE_DATABASE_URL` (PostgreSQL) ou `AQUAPULSE_DB` (SQLite), jamais d'un fichier versionné.
+- `app/db.py` : connexion par SQLAlchemy (SQLite ou PostgreSQL). Les requêtes restent en SQL commun aux deux bases ; les `INSERT` utilisent `RETURNING id`. Elles passeront en SQLAlchemy Core/ORM au fil de la phase 3 (refonte métier).
+- Au démarrage : une base créée par la v0.3 (sans table `alembic_version`) est reconnue, marquée `0001` sans être modifiée, puis mise à jour. Une base étrangère ou partielle est toujours refusée sans y écrire (le mode WAL n'est activé qu'après cette vérification).
+- Tests : nouveau `tests/test_migrations.py` (5 cas) — le schéma Alembic est comparé colonne par colonne, index par index et clé par clé au schéma SQL exact de la v0.3 (`tests/legacy_schema.py`) ; `models.py` et les migrations ne divergent pas ; une **copie** de `aquapulse_v2.db` passe à la dernière révision sans perte de lignes. **61/61 réussis.**
+- Seule différence admise : les clés primaires portent un `NOT NULL` explicite (déjà implicite pour une clé primaire).
+
 ### 2026-11-15 — Phase 2, étape 1 : dépôt Git
 - Dépôt Git créé dans `aquapulse_v1.0` (branche `main`). Pas encore de dépôt GitHub : il sera créé quand le compte sera prêt.
 - `.gitignore` complété. Exclus : bases (`*.db`, `*.sqlite*`, dumps), `.env` et ses variantes (`.env.example` reste suivi), clés et certificats (`*.pem`, `*.key`, `*.p12`), keystores Android (`*.jks`, `*.keystore`, `key.properties`), fichiers Firebase, `node_modules/`, `dist/`, `build/`, fichiers d'éditeurs.

@@ -83,15 +83,15 @@ def create_report(body: ReportIn, user: dict = Depends(current_user)):
             result = {"incident": db.row_to_public_incident(row, True), "merged": True}
             event = {"type": "incident_updated", "id": inc["id"]}
         else:
-            cur = c.execute(
+            new_id = c.insert(
                 """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,description,created_at,updated_at)
                    VALUES(?,?,'citizen',?,?,?,?,'low',1,'Non estimé','En attente de vérification',?,?,?)""",
                 (net, kind, geo.nearest_gov(body.lat, body.lng), "Signalement citoyen",
                  body.lat, body.lng, body.description.strip() or "Aucune description.", now, now),
             )
-            c.execute("INSERT INTO reporters(incident_id,user_id) VALUES(?,?)", (cur.lastrowid, user["id"]))
-            row = c.execute("SELECT * FROM incidents WHERE id=?", (cur.lastrowid,)).fetchone()
+            c.execute("INSERT INTO reporters(incident_id,user_id) VALUES(?,?)", (new_id, user["id"]))
+            row = c.execute("SELECT * FROM incidents WHERE id=?", (new_id,)).fetchone()
             result = {"incident": db.row_to_public_incident(row, True), "merged": False}
-            event = {"type": "incident_created", "id": cur.lastrowid}
+            event = {"type": "incident_created", "id": new_id}
     notify(event)
     return result
