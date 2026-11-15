@@ -579,7 +579,10 @@ const aside = document.getElementById("aside"), layers = document.getElementById
 chips(); layerBox(); legend();
 loadData();
 loadWeather();                                // météo : température, fiches et zones à risque
-APSite.realtime(() => { loadData(true); loadAccount(); });
+APSite.realtime(m => {
+  if (m && m.type === "notification") return loadAccount();          // notification personnelle
+  loadData(true); loadAccount();
+});
 setInterval(() => { if (!document.hidden) loadData(true); }, 30000);   // secours si le WebSocket est coupé
 </script>
 </body>

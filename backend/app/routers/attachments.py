@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from .. import db, media, storage, workflow
 from ..deps import check_scope, current_user, upload_limiter
+from ..realtime import incident_event, notify
 
 router = APIRouter()
 AGENT_ROLES = ("steg", "sonede", "admin")
@@ -95,6 +96,7 @@ async def upload(incident_id: int, request: Request, visibility: Literal["agents
     except Exception:
         store.delete(key)                   # pas de fichier orphelin si l'écriture en base échoue
         raise
+    notify(incident_event("attachment_added", row), "agents")
     return out
 
 

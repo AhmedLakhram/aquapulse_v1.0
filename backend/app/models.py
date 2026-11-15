@@ -6,7 +6,8 @@ le suivent révision par révision :
 - 0002 : authentification renforcée (vérification d'e-mail, MFA, jetons de renouvellement) ;
 - 0003 : cycle de vie des incidents (incidents.state, incident_events) ;
 - 0004 : opérations (teams, interventions, comments, incidents.eta_at) ;
-- 0005 : pièces jointes (attachments).
+- 0005 : pièces jointes (attachments) ;
+- 0006 : limiteur de débit partagé (rate_hits).
 
 Types :
 - horodatages en millisecondes → BIGINT sous PostgreSQL (dépasse 32 bits), INTEGER sous SQLite ;
@@ -238,6 +239,16 @@ attachments = Table(
     sqlite_autoincrement=True,
 )
 Index("idx_attachments_incident", attachments.c.incident_id)
+
+# ---------- Révision 0006 : limiteur de débit partagé ----------
+rate_hits = Table(
+    "rate_hits", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket", Text, nullable=False),
+    Column("at", Millis, nullable=False),
+    sqlite_autoincrement=True,
+)
+Index("idx_rate_hits_bucket", rate_hits.c.bucket, rate_hits.c.at)
 
 # Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
 LEGACY_COLUMNS = {

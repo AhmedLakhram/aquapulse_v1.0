@@ -178,7 +178,13 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab
   $('sGov').onchange = () => centerOn('s');
   $('q').oninput = () => { renderList(); renderMarkers(); };
   await load();
-  AP.live(() => load());
+  // Événements de son réseau seulement ; commentaires et photos : rafraîchit le bloc concerné
+  AP.live(m => {
+    if (SEL && m.id === SEL && m.type === 'comment_added') return loadComments(SEL);
+    if (SEL && m.id === SEL && m.type === 'attachment_added') return loadPhotos(SEL);
+    if (m.type === 'notification') return;
+    load();
+  }, ME.role === 'steg' ? {nets: ['elec']} : ME.role === 'sonede' ? {nets: ['water']} : {});
 })();
 
 const myNet = prefix => ME.role === 'steg' ? 'elec' : ME.role === 'sonede' ? 'water' : $(prefix + 'Net').value;

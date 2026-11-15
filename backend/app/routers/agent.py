@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .. import db, workflow
 from ..deps import agent_label, check_scope, current_user, require
-from ..realtime import notify
+from ..realtime import incident_event, notify
 from ..schemas import IncidentIn, IncidentPatch, ScheduledIn, TransitionIn
 
 router = APIRouter()
@@ -16,9 +16,13 @@ def notify_reporters(c, row, parts: list[str]) -> None:
         return
     msg = f"Votre signalement « {row['kind']} » ({row['gov']}) : " + ", ".join(parts) + "."
     now = db.now_ms()
-    for r in c.execute("SELECT user_id FROM reporters WHERE incident_id=?", (row["id"],)).fetchall():
+    ids = [r["user_id"] for r in c.execute("SELECT user_id FROM reporters WHERE incident_id=?", (row["id"],)).fetchall()]
+    for uid in ids:
         c.execute("INSERT INTO notifications(user_id,incident_id,message,created_at) VALUES(?,?,?,?)",
-                  (r["user_id"], row["id"], msg, now))
+                  (uid, row["id"], msg, now))
+    if ids:
+        # prévient en direct les comptes concernés, une fois la transaction validée
+        c.after_commit(lambda: notify({"type": "notification", "id": row["id"]}, ("users", ids)))
 
 
 def _agent_view(r, user: dict) -> dict:
@@ -67,7 +71,7 @@ def publish_incident(body: IncidentIn, user: dict = Depends(agent_only)):
         db.audit(c, user["email"], "incident.create", str(new_id), body.kind)
         row = _get(c, new_id)
         out = _agent_view(row, user)
-    notify({"type": "incident_created", "id": new_id})
+    notify(incident_event("incident_created", row))
     return out
 
 
@@ -100,7 +104,7 @@ def update_incident(incident_id: int, body: IncidentPatch, user: dict = Depends(
         row = _get(c, incident_id)
         out = _agent_view(row, user)
     if diff:
-        notify({"type": "incident_updated", "id": incident_id})
+        notify(incident_event("incident_updated", row))
     return out
 
 
@@ -120,7 +124,7 @@ def transition_incident(incident_id: int, body: TransitionIn, user: dict = Depen
             part += f" ({body.note.strip()[:200]})"
         notify_reporters(c, row, [part])
         out = _agent_view(_get(c, incident_id), user)
-    notify({"type": "incident_updated", "id": incident_id})
+    notify(incident_event("incident_updated", row))
     return out
 
 
@@ -156,5 +160,5 @@ def publish_scheduled(body: ScheduledIn, user: dict = Depends(agent_only)):
         )
         db.audit(c, user["email"], "scheduled.create", str(new_id), body.place)
         row = c.execute("SELECT * FROM scheduled WHERE id=?", (new_id,)).fetchone()
-    notify({"type": "scheduled_created", "id": new_id})
+    notify({"type": "scheduled_created", "id": new_id, "net": body.net, "gov": body.gov})
     return db.row_to_scheduled(row)

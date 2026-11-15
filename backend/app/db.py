@@ -97,6 +97,11 @@ class Conn:
 
     def __init__(self, sa_conn: Connection):
         self.sa = sa_conn
+        self._after: list = []
+
+    def after_commit(self, fn) -> None:
+        """Action lancée seulement si la transaction est validée (ex. événement temps réel)."""
+        self._after.append(fn)
 
     def execute(self, sql, params=()):
         if not isinstance(sql, str):
@@ -125,7 +130,10 @@ def now_ms() -> int:
 def conn():
     """Transaction : validée à la sortie du bloc, annulée en cas d'erreur."""
     with engine().begin() as sa_conn:
-        yield Conn(sa_conn)
+        c = Conn(sa_conn)
+        yield c
+    for fn in c._after:                     # transaction validée
+        fn()
 
 
 def audit(c, username: str, action: str, target: str | None = None, detail: str | None = None) -> None:

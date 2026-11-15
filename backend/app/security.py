@@ -63,15 +63,21 @@ def make_token(uid: int) -> str:
     return jwt.encode(body, SECRET, algorithm=JWT_ALG)
 
 
-def read_token(token: str) -> int | None:
+def read_token_claims(token: str) -> tuple[int, int] | None:
+    """(identifiant, expiration en secondes) d'un jeton d'accès valide, sinon None."""
     try:
         body = jwt.decode(token, SECRET, algorithms=[JWT_ALG], issuer=JWT_ISSUER,
                           options={"require": ["exp", "iat", "sub", "iss"]})
         if body.get("typ") != "access":
             return None
-        return int(body["sub"])
+        return int(body["sub"]), int(body["exp"])
     except (jwt.PyJWTError, ValueError, TypeError):
         return None
+
+
+def read_token(token: str) -> int | None:
+    claims = read_token_claims(token)
+    return claims[0] if claims else None
 
 
 # ---------- Jetons opaques (renouvellement, liens e-mail) ----------

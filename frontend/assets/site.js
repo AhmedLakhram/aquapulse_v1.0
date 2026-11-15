@@ -148,7 +148,7 @@ const APSite = (() => {
   /* Abonnement temps réel : recharge les données à chaque événement du serveur */
   function realtime(onChange) {
     if (FILE || typeof AP === "undefined") return;
-    AP.live(() => { APData.invalidate(); onChange(); });
+    AP.live(m => { if (m.type !== "notification") APData.invalidate(); onChange(m); });
   }
 
   function itemHTML(i, link) {

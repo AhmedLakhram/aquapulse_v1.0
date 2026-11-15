@@ -93,14 +93,34 @@ const AP = (() => {
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3600);
   }
 
-  // Écoute les événements temps réel ; relance la connexion si elle tombe
-  function live(onEvent) {
-    let ws;
+  // Écoute les événements temps réel ; relance la connexion si elle tombe.
+  // Connecté : le jeton est envoyé dans un message (jamais dans l'URL), puis renvoyé régulièrement
+  // car il expire au bout de 15 minutes. opts.nets / opts.govs : ne recevoir que ces réseaux / gouvernorats.
+  const CONTROL = ['hello', 'auth', 'subscribed'];
+  function live(onEvent, opts = {}) {
+    let ws, timer, retried = false;
+    const sendAuth = () => {
+      const s = session();
+      if (s && ws && ws.readyState === 1) ws.send(JSON.stringify({type: 'auth', token: s.token}));
+    };
     const open = () => {
       try {
         ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-        ws.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m.type !== 'hello') onEvent(m); } catch (e) {} };
-        ws.onclose = () => setTimeout(open, 5000);
+        ws.onopen = () => {
+          sendAuth();
+          if (opts.nets || opts.govs) ws.send(JSON.stringify({type: 'subscribe', nets: opts.nets || [], govs: opts.govs || []}));
+          clearInterval(timer); timer = setInterval(sendAuth, 5 * 60 * 1000);
+        };
+        ws.onmessage = async ev => {
+          let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+          if (m.type === 'auth' && !m.ok && session() && !retried) {      // jeton expiré : on le renouvelle une fois
+            retried = true; if (await refresh()) sendAuth();
+            return;
+          }
+          if (m.type === 'auth' && m.ok) retried = false;
+          if (!CONTROL.includes(m.type)) onEvent(m);
+        };
+        ws.onclose = () => { clearInterval(timer); setTimeout(open, 5000); };
         ws.onerror = () => { try { ws.close(); } catch (e) {} };
       } catch (e) {}
     };

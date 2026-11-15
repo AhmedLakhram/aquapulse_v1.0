@@ -2,15 +2,16 @@
 from fastapi import Depends, Header, HTTPException, Request
 
 from . import db
-from .security import RateLimiter, hash_password, read_token
+from .ratelimit import limiter
+from .security import hash_password, read_token
 
-report_limiter = RateLimiter(limit=10, window_s=3600)       # signalements / heure / compte
-login_limiter = RateLimiter(limit=10, window_s=60)          # tentatives / minute / IP
-login_fail_limiter = RateLimiter(limit=5, window_s=900)     # échecs / 15 min / e-mail
-register_limiter = RateLimiter(limit=20, window_s=3600)     # inscriptions / heure / IP
-email_limiter = RateLimiter(limit=5, window_s=3600)         # e-mails (vérification, mot de passe) : par IP et par adresse
-refresh_limiter = RateLimiter(limit=60, window_s=60)        # renouvellements de session / minute / IP
-upload_limiter = RateLimiter(limit=30, window_s=3600)      # photos envoyées / heure / compte
+report_limiter = limiter("report", 10, 3600)       # signalements / heure / compte
+login_limiter = limiter("login", 10, 60)          # tentatives / minute / IP
+login_fail_limiter = limiter("login_fail", 5, 900)     # échecs / 15 min / e-mail
+register_limiter = limiter("register", 20, 3600)     # inscriptions / heure / IP
+email_limiter = limiter("email", 5, 3600)         # e-mails (vérification, mot de passe) : par IP et par adresse
+refresh_limiter = limiter("refresh", 60, 60)        # renouvellements de session / minute / IP
+upload_limiter = limiter("upload", 30, 3600)      # photos envoyées / heure / compte
 ALL_LIMITERS = (report_limiter, login_limiter, login_fail_limiter, register_limiter, email_limiter, refresh_limiter,
                 upload_limiter)
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .. import db, geo, workflow
 from ..deps import current_user, report_limiter
-from ..realtime import notify
+from ..realtime import incident_event, notify
 from ..schemas import ReportIn
 
 router = APIRouter()
@@ -85,7 +85,7 @@ def confirm_incident(incident_id: int, user: dict = Depends(current_user)):
         row = c.execute(f"SELECT i.*, {db.CITIZEN_ORIGIN_SQL} FROM incidents i WHERE i.id=?", (incident_id,)).fetchone()
         out = {"incident": db.row_to_public_incident(row, bool(row["citizen_origin"])), "already": already}
     if not already:
-        notify({"type": "incident_updated", "id": incident_id})
+        notify(incident_event("incident_updated", row))
     return out
 
 
@@ -113,7 +113,7 @@ def create_report(body: ReportIn, user: dict = Depends(current_user)):
             row = c.execute("SELECT * FROM incidents WHERE id=?", (inc["id"],)).fetchone()
             # l'incident existant a été créé à la position d'un AUTRE citoyen : on la floute
             result = {"incident": db.row_to_public_incident(row, True), "merged": True}
-            event = {"type": "incident_updated", "id": inc["id"]}
+            event = incident_event("incident_updated", row)
         else:
             new_id = c.insert(
                 """INSERT INTO incidents(net,kind,src,gov,place,lat,lng,level,users,eta,status,state,description,created_at,updated_at)
@@ -126,6 +126,6 @@ def create_report(body: ReportIn, user: dict = Depends(current_user)):
             workflow.record(c, new_id, user, "created", None, "reported")
             row = c.execute("SELECT * FROM incidents WHERE id=?", (new_id,)).fetchone()
             result = {"incident": db.row_to_public_incident(row, True), "merged": False}
-            event = {"type": "incident_created", "id": new_id}
+            event = incident_event("incident_created", row)
     notify(event)
     return result

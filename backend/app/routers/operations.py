@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .. import db, workflow
 from ..deps import check_scope, current_user, require
-from ..realtime import notify
+from ..realtime import incident_event, notify
 from ..schemas import CommentIn, InterventionIn, InterventionPatch, TeamIn, TeamPatch
 from .agent import notify_reporters
 
@@ -189,7 +189,7 @@ def create_intervention(incident_id: int, body: InterventionIn, user: dict = Dep
             parts.append(f"fin estimée le {_fmt_date(body.eta_at)}")
         notify_reporters(c, row, parts)
         out = intervention_to_dict(c, c.execute("SELECT * FROM interventions WHERE id=?", (iid,)).fetchone())
-    notify({"type": "incident_updated", "id": incident_id})
+    notify(incident_event("incident_updated", row))
     return out
 
 
@@ -222,7 +222,7 @@ def update_intervention(intervention_id: int, body: InterventionPatch, user: dic
             db.audit(c, user["email"], "intervention.update", str(intervention_id), ", ".join(diff))
         out = intervention_to_dict(c, c.execute("SELECT * FROM interventions WHERE id=?", (intervention_id,)).fetchone())
     if diff:
-        notify({"type": "incident_updated", "id": row["id"]})
+        notify(incident_event("incident_updated", row))
     return out
 
 
@@ -284,4 +284,5 @@ def add_comment(incident_id: int, body: CommentIn, user: dict = Depends(current_
             notify_reporters(c, row, ["nouveau message de l'organisme"])
         out = comment_to_dict(c.execute("SELECT * FROM comments WHERE id=?", (cid,)).fetchone(),
                               user["role"] != "citizen")
+    notify(incident_event("comment_added", row), "agents")
     return out

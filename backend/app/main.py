@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, settings
 from .realtime import hub
+from .security import read_token_claims
 from .routers import admin, agent, attachments, auth, operations, public
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -51,13 +52,41 @@ app.include_router(attachments.router)
 app.include_router(admin.router)
 
 
+def _ws_authenticate(token: str):
+    """Jeton d'accès → (utilisateur actif, expiration) ; None si invalide, expiré ou compte inactif."""
+    claims = read_token_claims(token)
+    if not claims:
+        return None
+    with db.conn() as c:
+        row = c.execute("SELECT * FROM users WHERE id=?", (claims[0],)).fetchone()
+    if not row or row["status"] != "active":
+        return None
+    return db.row_to_user(row), float(claims[1])
+
+
+def _ws_origin_allowed(ws: WebSocket) -> bool:
+    """Navigateurs : l'origine doit être le site lui-même ou une origine CORS déclarée."""
+    origin = ws.headers.get("origin")
+    if not origin:
+        return True                                   # client non navigateur (application mobile, tests)
+    host = ws.headers.get("host", "")
+    same = origin.split("://", 1)[-1] == host
+    return same or origin in settings.cors_origins()
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
-    await hub.connect(ws)
+    if not _ws_origin_allowed(ws):
+        await ws.close(code=1008)
+        return
+    client = await hub.connect(ws)
+    if not client:
+        return
     try:
-        await ws.send_json({"type": "hello"})
+        await ws.send_json({"type": "hello", "auth": False})
         while True:
-            await ws.receive_text()   # messages entrants ignorés (maintien de la connexion)
+            raw = await ws.receive_text()
+            await hub.handle(client, raw, _ws_authenticate)
     except WebSocketDisconnect:
         pass
     finally:

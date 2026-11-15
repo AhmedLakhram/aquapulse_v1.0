@@ -2,6 +2,24 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 3, étape 4 : temps réel authentifié et filtré, limiteur partagé
+**WebSocket `/ws`** (`app/realtime.py`)
+- Authentification par **message** `{"type":"auth","token":…}` : le jeton ne passe jamais dans l'URL (qui finit dans les journaux). Jeton invalide, expiré ou compte suspendu : la connexion reste « anonyme ». Le site renvoie le jeton toutes les 5 minutes et le renouvelle s'il a expiré.
+- Abonnement `{"type":"subscribe","nets":[…],"govs":[…]}` : réseaux et gouvernorats voulus (valeurs inconnues ignorées). L'espace agent ne reçoit que son réseau.
+- Les événements ne contiennent que `{type, id, net, gov}` : **jamais de position ni de texte** ; le client recharge par l'API, qui applique ses propres droits.
+- Destinataires : public (nouveaux incidents, changements visibles sur la carte) ; **agents** du bon réseau et du bon périmètre seulement (nouveau commentaire, nouvelle photo) ; **compte précis** (nouvelle notification d'un citoyen, envoyée seulement après validation de la transaction).
+- Origine vérifiée pour les navigateurs (le site lui-même ou une origine CORS déclarée) ; 4 Ko au plus par message ; 5 000 connexions au plus.
+
+**Limiteur de débit partagé** (`app/ratelimit.py`, table `rate_hits`)
+- Les compteurs (connexion, échecs de mot de passe, inscriptions, e-mails, signalements, photos, renouvellements) sont **en base** : identiques pour toutes les instances de l'API et conservés après un redémarrage (le verrouillage après 5 mots de passe faux ne s'efface plus en relançant le serveur).
+- Fenêtre glissante exacte ; adresses IP et e-mails **hachés** (SHA-256) dans la table ; anciennes lignes effacées au fil de l'eau. Si la base est injoignable, retour temporaire à un compteur en mémoire (journalisé). `AQUAPULSE_RATE_LIMIT=memory` pour un seul processus.
+
+**Base** : révision Alembic `0006` (table `rate_hits`).
+
+**Site** : `common.js` (authentification et abonnement du WebSocket) ; espace agent (commentaires et photos rafraîchis en direct) ; carte (notification personnelle en direct).
+
+**Vérifications** : nouveau `tests/test_realtime_ratelimit.py` (11 cas). **135/135 sur SQLite et 135/135 sur PostgreSQL.** Vérifié dans le navigateur : l'agent connecté reçoit le commentaire d'un citoyen et la liste se met à jour seule. Les tests durent plus longtemps (environ 75 s au lieu de 45 s) car chaque limite est maintenant une écriture en base.
+
 ### 2026-11-15 — Phase 3, étape 3 : photos et pièces jointes
 **Nettoyage des photos** (`app/media.py`, nouvelle dépendance **Pillow**)
 - Chaque photo est décodée puis **réencodée en WebP** : rien n'est recopié des métadonnées (EXIF dont la **position GPS**, modèle du téléphone, XMP, profils). Vérifié par un test sur une vraie photo JPEG contenant des coordonnées GPS.

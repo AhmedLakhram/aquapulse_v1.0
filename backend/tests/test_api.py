@@ -308,7 +308,7 @@ def test_publish_incident_and_scheduled(client, steg, sonede):
 # ---------- Temps réel ----------
 def test_websocket_broadcast(client, citizen):
     with client.websocket_connect("/ws") as ws:
-        assert ws.receive_json() == {"type": "hello"}
+        assert ws.receive_json() == {"type": "hello", "auth": False}
         r = client.post("/api/reports", json=dict(REPORT, lat=33.5, lng=9.5), headers=citizen["headers"])
         msg = ws.receive_json()
         assert msg["type"] == "incident_created" and msg["id"] == r.json()["incident"]["id"]
