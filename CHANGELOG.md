@@ -2,6 +2,24 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 5 (début) : application Android Flutter
+Nouveau dossier `mobile/` (Flutter 3.50, branche `phase5/mobile`), identifiant **`com.aquapulse.tn`**. Même API que le site ; aucune publication sur les magasins d'applications. Mode d'emploi : `mobile/README.md`.
+
+**Écrans (citoyens)**
+- Connexion, création de compte (avec vérification d'e-mail), mot de passe oublié, code de double authentification si le serveur le demande.
+- Carte nationale (OpenStreetMap, attribution affichée) et liste des incidents en cours, filtrables électricité / eau, les plus graves d'abord ; fiche détaillée (statut, délégation, fin prévue, position approximative).
+- Signalement : type, description, position par le **GPS du téléphone** ou en touchant la carte (Tunisie seulement), photo facultative (appareil photo ou galerie) ; message différent si le signalement rejoint un incident proche.
+- « Moi aussi, je suis concerné » sur un incident ouvert.
+- Mes signalements et notifications (pastille du nombre de non lues), suivi d'un signalement : étapes, messages de l'organisme, photos, envoi d'une information ou d'une photo.
+- Mise à jour en direct par le WebSocket (jeton envoyé par message, renvoyé toutes les 5 minutes).
+- Français / arabe avec mise en page de droite à gauche ; textes repris du site quand ils existaient (`lib/i18n.dart`, à faire relire).
+
+**Sécurité** : jeton de renouvellement dans le stockage sécurisé Android (Keystore), jeton d'accès en mémoire, renouvellement automatique avec rotation ; sauvegarde Android désactivée ; HTTP non chiffré seulement vers le PC de développement (`network_security_config.xml`) ; position demandée seulement au signalement, jamais en arrière-plan ; aucun secret dans le code.
+
+**Pas encore fait** : notifications push (compte Firebase à créer par l'équipe), espace agent dans l'application, APK de version signé et distribution par les liens de `/api/beta` (phase 6).
+
+**Vérifications** : `flutter analyze` sans remarque ; `flutter test` : **12/12** (sessions et renouvellement, erreurs du serveur et traduction, envoi de photo, lecture des incidents, traductions complètes, écran de connexion en arabe de droite à gauche, double authentification, création de compte). **APK de test construit** (`com.aquapulse.tn`, libellé « AquaPulse TN », permissions : Internet et position). Pas encore essayé sur un téléphone : aucun appareil branché.
+
 ### 2026-11-15 — Phase 3, étape 6 : bêta privée Android (serveur)
 Aucune publication sur Google Play ni sur l'App Store : l'APK n'est remis qu'aux testeurs acceptés (`app/routers/beta.py`).
 
