@@ -2,6 +2,17 @@
 
 ## v1.0 — en cours
 
+### 2026-11-15 — Phase 2, étape 4 : migration SQLite → PostgreSQL
+- `app/sqlite_to_postgres.py` : `python -m app.sqlite_to_postgres --target <URL> [--dry-run] [--skip-demo]` (URL aussi lue dans `AQUAPULSE_DATABASE_URL`, mot de passe jamais affiché).
+  - Source ouverte en **lecture seule** (`mode=ro`) ; structure v0.3 vérifiée avant toute lecture.
+  - Cible obligatoirement **neuve** ; sinon arrêt sans rien écrire (code retour 1).
+  - **Une seule transaction** : schéma Alembic 0001 → copie (identifiants conservés) → remise à niveau des séquences PostgreSQL → comparaison des comptes de lignes **et** des identifiants table par table → dernière révision. Au moindre écart, tout est annulé.
+  - `--dry-run` : tout est fait puis annulé. `--skip-demo` : laisse de côté les 18 incidents et 4 coupures du jeu de démonstration et les comptes `@demo.tn`, avec ce qui en dépend (signalements, notifications) ; prévient si de vrais signalements étaient regroupés sur un incident de démonstration.
+- Exécuté sur `aquapulse_v2.db` → base locale `aquapulse` (Docker) : users 3/3, incidents 19/19, reporters 1/1, notifications 0/0, scheduled 4/4, audit 3/3. Simulation `--skip-demo` : 1 incident et 0 coupure programmée gardés (18 + 4 de démonstration écartés). Un second lancement est bien refusé.
+- Empreinte SHA-256 de `aquapulse_v2.db` identique avant et après.
+- L'API démarre sur PostgreSQL avec ces données (`/api/health` ok, 18 incidents publics dont 5 à position floutée, pages servies).
+- Tests : `tests/test_sqlite_to_postgres.py` (7 cas : copie complète, `--skip-demo`, simulation, cible non neuve, source étrangère, lecture seule, copie de la vraie base). **68/68 sur SQLite et 68/68 sur PostgreSQL.**
+
 ### 2026-11-15 — Phase 2, étape 3 : PostgreSQL + PostGIS en local (Docker)
 - `infra/docker-compose.yml` : PostgreSQL 17 + PostGIS 3.5 (`postgis/postgis:17-3.5`), port 5433 ouvert seulement sur la machine (127.0.0.1), données dans un volume Docker. Bases `aquapulse` (développement) et `aquapulse_test` (tests), PostGIS activé dans les deux (`infra/postgres/init.sql`).
 - Mot de passe dans `infra/.env` (non versionné ; modèle : `infra/.env.example`).

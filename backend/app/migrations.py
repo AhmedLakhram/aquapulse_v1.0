@@ -32,6 +32,11 @@ def upgrade(e: Engine, revision: str = "head") -> None:
         command.upgrade(_config(c), revision)
 
 
+def upgrade_on(connection, revision: str = "head") -> None:
+    """Même chose dans une transaction déjà ouverte (PostgreSQL : le DDL est annulable avec elle)."""
+    command.upgrade(_config(connection), revision)
+
+
 def stamp(e: Engine, revision: str) -> None:
     with e.begin() as c:
         command.stamp(_config(c), revision)
