@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AquaPulse TN — Administration</title>
+<title>EcoAlert TN — Administration</title>
 <link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
 <script src="/static/assets/i18n.js"></script>
 <link rel="stylesheet" href="/static/assets/common.css">
@@ -23,8 +23,8 @@
 <body>
 <header class="top">
   <div class="logo">
-    <svg viewBox="-20 -20 40 40" role="img" aria-label="AquaPulse TN"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>
-    <span>Aqua<em>Pulse</em> TN</span>
+    <svg viewBox="-20 -20 40 40" role="img" aria-label="EcoAlert TN"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>
+    <span>Eco<em>Alert</em> TN</span>
   </div>
   <span class="badge">Administration</span>
   <div class="spacer"></div>
@@ -41,6 +41,7 @@
       <button class="active" data-t="pending">Demandes agents <span class="pending-n" id="pn" style="display:none"></span></button>
       <button data-t="users">Utilisateurs</button>
       <button data-t="audit">Journal d'audit</button>
+      <button data-t="beta">Bêta Android</button>
     </div>
 
     <div class="tp active" id="t-pending"><div class="tablewrap" id="pendingBox"></div></div>
@@ -52,6 +53,25 @@
     </div>
 
     <div class="tp" id="t-audit"><div class="tablewrap" id="auditBox"></div></div>
+
+    <div class="tp" id="t-beta">
+      <h3 style="margin:4px 0 8px">Versions de l'application</h3>
+      <p class="muted">Envoyez l'APK signé, vérifiez son empreinte SHA-256, puis publiez-le : seuls les testeurs acceptés pourront le télécharger, par un lien personnel valable 10 minutes. Aucune publication sur Google Play.</p>
+      <div class="grid2" style="margin-top:10px">
+        <div class="field"><label for="apkFile">Fichier APK</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive"></div>
+        <div class="field"><label for="apkName">Nom de version</label><input id="apkName" type="text" maxlength="40" placeholder="1.0.0" dir="ltr"></div>
+        <div class="field"><label for="apkCode">Numéro de version (versionCode)</label><input id="apkCode" type="number" min="1" placeholder="1" dir="ltr"></div>
+        <div class="field"><label for="apkNotes">Nouveautés</label><input id="apkNotes" type="text" maxlength="2000"></div>
+      </div>
+      <div class="acts"><button class="btn" id="apkSend" onclick="uploadApk()">Envoyer l'APK</button></div>
+      <div class="tablewrap" id="relBox" style="margin-top:12px"></div>
+      <h3 style="margin:18px 0 8px">Testeurs</h3>
+      <div class="grid2"><div class="field"><label for="tEmail">Ajouter un compte existant</label><input id="tEmail" type="email" placeholder="adresse e-mail" dir="ltr"></div>
+        <div class="field" style="align-self:end"><button class="btn sec" onclick="addTester()">Accepter comme testeur</button></div></div>
+      <div class="tablewrap" id="testBox"></div>
+      <h3 style="margin:18px 0 8px">Retours des testeurs</h3>
+      <div class="tablewrap" id="fbBox"></div>
+    </div>
   </div>
 </main>
 
@@ -79,6 +99,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tp').forEach(p => p.classList.toggle('active', p.id === 't-' + b.dataset.t));
   if (b.dataset.t === 'audit') loadAudit();
+  if (b.dataset.t === 'beta') loadBeta();
 });
 
 (async () => {
@@ -191,7 +212,61 @@ const ACTIONS = {'agent.register': 'Demande de compte agent', 'agent.approve': '
   'incident.create': 'Incident publié', 'incident.update': 'Incident modifié', 'scheduled.create': 'Interruption programmée',
   'mfa.enable': 'Double authentification activée', 'mfa.disable': 'Double authentification désactivée',
   'mfa.reset': 'Double authentification retirée', 'password.reset': 'Mot de passe réinitialisé',
-  'password.set': 'Mot de passe changé (console)', 'email.verify': 'Adresse e-mail vérifiée'};
+  'password.set': 'Mot de passe changé (console)', 'email.verify': 'Adresse e-mail vérifiée',
+  'beta.request': 'Demande de bêta Android', 'beta.tester.add': 'Testeur bêta ajouté', 'beta.tester.active': 'Testeur bêta accepté',
+  'beta.tester.revoked': 'Testeur bêta retiré', 'beta.release.upload': 'APK envoyé', 'beta.release.publish': 'Version publiée',
+  'beta.release.unpublish': 'Version retirée', 'incident.transition': "Changement de statut d'un incident"};
+/* ---------- Bêta Android ---------- */
+const TST = {requested: 'Demande', active: 'Accepté', revoked: 'Retiré'};
+const FBS = {new: 'Nouveau', read: 'Lu', closed: 'Classé'};
+const mb = n => (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+async function loadBeta() {
+  try {
+    const [rels, testers, fb] = await Promise.all([AP.api('/api/admin/beta/releases'), AP.api('/api/admin/beta/testers'), AP.api('/api/admin/beta/feedback')]);
+    $('relBox').innerHTML = rels.length ? `<table><tr><th>Version</th><th>Taille</th><th>Empreinte SHA-256</th><th>Téléchargements</th><th>État</th><th></th></tr>${rels.map(r => `
+      <tr><td translate="no">${esc(r.version_name)} (${r.version_code})</td><td translate="no">${mb(r.size)}</td>
+      <td><code translate="no" style="font-size:11px;word-break:break-all">${esc(r.sha256)}</code></td><td>${r.downloads}</td>
+      <td>${r.published ? '<span class="tag t-active">Publiée</span>' : '<span class="tag t-pending">Non publiée</span>'}</td>
+      <td><button class="btn ${r.published ? 'danger' : ''} sm" onclick="publish(${r.id}, ${!r.published})">${r.published ? 'Retirer' : 'Publier'}</button></td></tr>`).join('')}</table>`
+      : '<div class="empty">Aucune version envoyée.</div>';
+    $('testBox').innerHTML = testers.length ? `<table><tr><th>Compte</th><th>Note</th><th>État</th><th></th></tr>${testers.map(t => `
+      <tr><td>${esc(t.name)}<br><span class="muted" translate="no">${esc(t.email)}</span></td><td class="muted" translate="no">${esc(t.note || '')}</td>
+      <td>${TST[t.status]}</td><td>${t.status !== 'active' ? `<button class="btn sm" onclick="setTester(${t.id}, 'active')">Accepter</button>` : ''}
+      ${t.status !== 'revoked' ? `<button class="btn danger sm" onclick="setTester(${t.id}, 'revoked')">Retirer</button>` : ''}</td></tr>`).join('')}</table>`
+      : '<div class="empty">Aucun testeur.</div>';
+    $('fbBox').innerHTML = fb.length ? `<table><tr><th>Date</th><th>Testeur</th><th>Version</th><th>Note</th><th>Message</th><th>État</th></tr>${fb.map(f => `
+      <tr><td>${fmt(f.created_at)}</td><td translate="no">${esc(f.email || '')}</td><td translate="no">${esc(f.release || '')}</td><td>${f.rating ? f.rating + '/5' : ''}</td>
+      <td translate="no">${esc(f.message)}<br><span class="muted">${esc(f.device || '')}</span></td>
+      <td><select onchange="setFeedback(${f.id}, this.value)">${Object.entries(FBS).map(([k, v]) => `<option value="${k}" ${k === f.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</table>`
+      : '<div class="empty">Aucun retour.</div>';
+  } catch (e) { toast(e.message, true); }
+}
+async function uploadApk() {
+  const f = $('apkFile').files[0], name = $('apkName').value.trim(), code = +$('apkCode').value;
+  if (!f || !name || !code) return toast('Choisissez le fichier et indiquez la version.', true);
+  const q = new URLSearchParams({version_name: name, version_code: code, notes: $('apkNotes').value.trim()});
+  const file = new File([f], f.name, {type: 'application/vnd.android.package-archive'});
+  $('apkSend').disabled = true;
+  try { await AP.api('/api/admin/beta/releases?' + q, {method: 'POST', file}); toast('APK envoyé. Vérifiez l\'empreinte, puis publiez.'); ['apkFile', 'apkName', 'apkCode', 'apkNotes'].forEach(k => $(k).value = ''); loadBeta(); }
+  catch (e) { toast(e.message, true); }
+  finally { $('apkSend').disabled = false; }
+}
+async function publish(id, on) {
+  if (!confirm(on ? 'Publier cette version pour les testeurs acceptés ?' : 'Retirer cette version ? Les liens déjà donnés ne marcheront plus.')) return;
+  try { await AP.api(`/api/admin/beta/releases/${id}`, {method: 'PATCH', body: {published: on}}); loadBeta(); } catch (e) { toast(e.message, true); }
+}
+async function setTester(id, status) {
+  try { await AP.api(`/api/admin/beta/testers/${id}`, {method: 'PATCH', body: {status}}); loadBeta(); } catch (e) { toast(e.message, true); }
+}
+async function addTester() {
+  const email = $('tEmail').value.trim(); if (!email) return;
+  try { await AP.api('/api/admin/beta/testers', {method: 'POST', body: {email}}); $('tEmail').value = ''; toast('Testeur accepté.'); loadBeta(); }
+  catch (e) { toast(e.message, true); }
+}
+async function setFeedback(id, status) {
+  try { await AP.api(`/api/admin/beta/feedback/${id}`, {method: 'PATCH', body: {status}}); } catch (e) { toast(e.message, true); }
+}
+
 async function loadAudit() {
   try {
     const log = await AP.api('/api/admin/audit');

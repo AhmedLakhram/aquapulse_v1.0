@@ -1,4 +1,4 @@
-# AquaPulse TN — v1.0 (en développement)
+# EcoAlert TN — v1.0 (en développement)
 
 > Dossier de travail v1.0, copié depuis `aquapulse_v0.3` (qui reste intact).
 > Suivi des changements : `CHANGELOG.md` · audit et plan : `docs/AUDIT_ET_PLAN.md` · réglages : `backend/.env.example`.
@@ -30,7 +30,7 @@ aquapulse/
 │   ├── index.html               accueil (état des réseaux, services, partenaires envisagés)
 │   ├── carte.html               carte nationale : zones touchées, programmées, thermique, heatmap, risque IA
 │   ├── electricite.html · eau.html   pages réseau (STEG / SONEDE)
-│   ├── ia.html                  AquaPulse AI : météo et indice de risque expliqué
+│   ├── ia.html                  EcoAlert AI : météo et indice de risque expliqué
 │   ├── interruptions.html       calendrier des coupures programmées
 │   ├── apropos.html             projet, comptes, FAQ, limites
 │   ├── login.html               connexion / compte citoyen / demande de compte agent
@@ -120,13 +120,13 @@ reçue en temps réel → suspension → journal d'audit), 28 contrôles sans er
 
 ## Nouveautés v0.3
 
-- **Site multi-pages** : Accueil, Carte nationale, Électricité & STEG, Eau & SONEDE, AquaPulse AI, Interruptions, À propos.
+- **Site multi-pages** : Accueil, Carte nationale, Électricité & STEG, Eau & SONEDE, EcoAlert AI, Interruptions, À propos.
   En-tête et pied de page communs, transitions entre pages, préchargement au survol, cache de 45 s des données.
 - **Carte** : panneau « Couches » (choix mémorisé) — zones touchées (cercle proportionnel aux utilisateurs concernés,
   400 m à 5 km, pointillés si non confirmé), zones d'interruptions programmées, carte thermique de température,
   heatmap de densité, zones à risque IA. Lien direct : `/carte?net=water`, `/carte?gov=Sfax`, `/carte?layer=temp,risk`.
 - **Météo** : Open-Meteo, appelée par le navigateur (internet requis), mise en cache 30 min. Si le service ne répond pas,
   une météo simulée est affichée et signalée comme telle.
-- **AquaPulse AI** : indice de risque 0–100 par gouvernorat et par réseau, règles pondérées publiques (page /ia).
+- **EcoAlert AI** : indice de risque 0–100 par gouvernorat et par réseau, règles pondérées publiques (page /ia).
   Ce n'est pas un modèle entraîné ni une probabilité.
 - **Partenaires envisagés** (défilement horizontal) : noms seulement, sans logo, aucun partenariat officiel.

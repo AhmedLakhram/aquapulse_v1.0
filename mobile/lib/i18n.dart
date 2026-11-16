@@ -6,7 +6,7 @@ library;
 
 const Map<String, Map<String, String>> _t = {
   // Général
-  'app_name': {'fr': 'AquaPulse TN', 'ar': 'AquaPulse TN'},
+  'app_name': {'fr': 'EcoAlert TN', 'ar': 'EcoAlert TN'},
   'tagline': {'fr': "Coupures d'électricité et d'eau en Tunisie, en direct", 'ar': 'انقطاعات الكهرباء والماء في تونس مباشرة'},
   'retry': {'fr': 'Réessayer', 'ar': 'إعادة المحاولة'},
   'cancel': {'fr': 'Annuler', 'ar': 'إلغاء'},

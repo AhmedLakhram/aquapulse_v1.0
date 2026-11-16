@@ -54,7 +54,10 @@ def engine() -> Engine:
             e = create_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
             event.listen(e, "connect", _sqlite_pragmas)
         else:
-            e = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+            # prepare_threshold=None : pas de requêtes préparées côté serveur, incompatibles avec le
+            # « pooler » de Supabase (PgBouncer en mode transaction, port 6543)
+            e = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5,
+                              connect_args={"prepare_threshold": None} if "+psycopg" in url else {})
         _engines[url] = e
     return _engines[url]
 
@@ -159,10 +162,10 @@ def _existing_columns(e: Engine) -> dict[str, set[str]]:
 
 
 def _assert_compatible(e: Engine) -> dict[str, set[str]]:
-    """Ne modifie jamais une table étrangère. Si une table AquaPulse (users, incidents, …) existe déjà
+    """Ne modifie jamais une table étrangère. Si une table EcoAlert (users, incidents, …) existe déjà
     avec d'autres colonnes — base d'un autre projet —, on s'arrête avec un message clair plutôt que
     d'écraser ou de corrompre des données. Une table est reconnue si elle contient au moins les colonnes
-    de la v0.3 et rien d'autre que des colonnes connues d'AquaPulse."""
+    de la v0.3 et rien d'autre que des colonnes connues d'EcoAlert."""
     existing = _existing_columns(e)
     for table, actual in existing.items():
         declared = set(models.metadata.tables[table].c.keys())
@@ -171,9 +174,9 @@ def _assert_compatible(e: Engine) -> dict[str, set[str]]:
         if not (legacy <= actual <= expected):
             raise IncompatibleDatabase(
                 f"La table « {table} » de la base {display_url()} existe déjà avec une autre structure "
-                f"(colonnes : {', '.join(sorted(actual))}). AquaPulse n'y touche pas. "
+                f"(colonnes : {', '.join(sorted(actual))}). EcoAlert n'y touche pas. "
                 "Utilisez un fichier dédié (variable AQUAPULSE_DB=chemin/aquapulse.db) "
-                "ou, si c'est une ancienne base de démonstration AquaPulse, supprimez-la.")
+                "ou, si c'est une ancienne base de démonstration EcoAlert, supprimez-la.")
     return existing
 
 
@@ -188,8 +191,8 @@ def migrate(e: Engine | None = None) -> None:
         present = set(existing)
         if present != legacy or any(existing[t] != set(models.LEGACY_COLUMNS[t]) for t in legacy):
             raise IncompatibleDatabase(
-                f"La base {display_url()} contient une partie seulement des tables AquaPulse "
-                f"({', '.join(sorted(present))}) et aucune version de schéma. AquaPulse n'y touche pas.")
+                f"La base {display_url()} contient une partie seulement des tables EcoAlert "
+                f"({', '.join(sorted(present))}) et aucune version de schéma. EcoAlert n'y touche pas.")
         migrations.stamp(e, "0001")
     migrations.upgrade(e)
 
@@ -239,9 +242,9 @@ def seed_admin(c) -> None:
     pwd = pwd or secrets.token_urlsafe(12)
     insert_user(c, email, "Administrateur", pwd, "admin", email_verified=True)   # adresse choisie par l'exploitant
     if generated:
-        print("\n[AquaPulse] Compte administrateur créé")
-        print(f"[AquaPulse]   e-mail        : {email}")
-        print(f"[AquaPulse]   mot de passe  : {pwd}   (affiché une seule fois)\n")
+        print("\n[EcoAlert] Compte administrateur créé")
+        print(f"[EcoAlert]   e-mail        : {email}")
+        print(f"[EcoAlert]   mot de passe  : {pwd}   (affiché une seule fois)\n")
 
 
 def seed_demo_users(c) -> None:
@@ -256,7 +259,7 @@ def seed_demo_users(c) -> None:
             continue
         pwd = secrets.token_urlsafe(9)
         insert_user(c, email, name, pwd, role, "active", matricule, email_verified=True)
-        print(f"[AquaPulse] Compte de démonstration : {email}  /  {pwd}")
+        print(f"[EcoAlert] Compte de démonstration : {email}  /  {pwd}")
 
 
 # (net, kind, src, gov, place, lat, lng, level, users, eta, status, description, agent, prob, âge en heures)

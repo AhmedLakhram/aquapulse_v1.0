@@ -1,10 +1,10 @@
-# AquaPulse TN — application Android (Flutter)
+# EcoAlert TN — application Android (Flutter)
 
 Application citoyenne : carte et liste des coupures, signalement avec GPS et photo, « Moi aussi »,
 suivi de ses signalements, notifications dans l'application, français / arabe (droite à gauche).
 Même API que le site (`backend/`). **Bêta privée : aucune publication sur Google Play ni l'App Store.**
 
-Identifiant Android : `com.aquapulse.tn` (définitif une fois distribué).
+Identifiant Android : `com.ecoalert.tn` (définitif une fois distribué).
 
 ## Essayer sur un téléphone branché en USB
 1. Sur le téléphone : *Paramètres → À propos → appuyer 7 fois sur « Numéro de build »*, puis
@@ -26,6 +26,19 @@ flutter build apk --debug          # APK de test : build/app/outputs/flutter-apk
 flutter run --dart-define=API_URL=https://api.exemple.tn   # autre serveur (HTTPS obligatoire hors du PC)
 ```
 
+## APK de version signé (distribution aux testeurs)
+- Clé de signature : `C:\Users\ahmed\.ecoalert\ecoalert-release.jks` (hors du dépôt), mots de passe dans
+  `mobile/android/key.properties` (ignoré par Git ; copie dans `C:\Users\ahmed\.ecoalert\key.properties.sauvegarde`).
+  **Sauvegarder ces deux fichiers ailleurs (clé USB, coffre de mots de passe)** : sans eux, impossible de
+  publier une mise à jour que les téléphones accepteront.
+- Construire pour le serveur en ligne :
+  ```powershell
+  flutter build apk --release --dart-define=API_URL=https://ecoalert-tn.onrender.com
+  ```
+  → `build/app/outputs/flutter-apk/app-release.apk`, à envoyer dans **Admin → Bêta Android**, puis publier.
+- Chaque nouvelle version : augmenter `version:` dans `pubspec.yaml` (ex. `1.0.1+2` : le nombre après `+`
+  est le versionCode, qui doit toujours augmenter).
+
 ## Sécurité et vie privée
 - Jeton d'accès (15 min) en mémoire ; jeton de renouvellement dans le stockage sécurisé Android (Keystore),
   remplacé à chaque renouvellement. Sauvegarde Android désactivée (`allowBackup=false`).
@@ -38,4 +51,3 @@ flutter run --dart-define=API_URL=https://api.exemple.tn   # autre serveur (HTTP
 ## Pas encore fait
 - Notifications push (Firebase Cloud Messaging) : nécessite un compte Firebase créé par l'équipe.
 - Espace agent STEG / SONEDE dans l'application (reste sur le site).
-- APK de version signé (keystore hors de Git) et distribution par les liens signés de `/api/beta` : phase 6.

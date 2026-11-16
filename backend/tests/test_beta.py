@@ -66,7 +66,7 @@ def test_signed_link_downloads_the_exact_file_and_is_logged(client, admin):
     assert link["expires_at"] <= (time.time() + beta.LINK_TTL + 5) * 1000
     r = client.get(link["url"])                        # sans en-tête de connexion : ouvert par le téléphone
     assert r.status_code == 200 and r.content == data
-    assert r.headers["content-type"] == APK_TYPE and "aquapulse-tn-0.2.0.apk" in r.headers["content-disposition"]
+    assert r.headers["content-type"] == APK_TYPE and "ecoalert-tn-0.2.0.apk" in r.headers["content-disposition"]
     assert "no-store" in r.headers["cache-control"]
     rels = client.get("/api/admin/beta/releases", headers=admin).json()
     assert next(x for x in rels if x["id"] == rel["id"])["downloads"] == 1

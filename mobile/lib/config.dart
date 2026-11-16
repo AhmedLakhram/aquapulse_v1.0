@@ -15,5 +15,5 @@ class Config {
 
   /// Tuiles OpenStreetMap (même fond que le site). Attribution obligatoire, affichée sur la carte.
   static const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  static const userAgent = 'com.aquapulse.tn';
+  static const userAgent = 'com.ecoalert.tn';
 }

@@ -1,4 +1,4 @@
-/* AquaPulse AI — météo par gouvernorat (Open-Meteo) + indice de risque expliqué.
+/* EcoAlert AI — météo par gouvernorat (Open-Meteo) + indice de risque expliqué.
    Ce n'est PAS un modèle entraîné : faute d'historique d'incidents réel, on utilise des règles
    pondérées et transparentes. Chaque point du score est justifié par un facteur affiché à l'écran.
    Le résultat est un INDICE (0–100), jamais une probabilité ni un événement confirmé. */

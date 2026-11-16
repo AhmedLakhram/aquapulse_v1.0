@@ -19,7 +19,7 @@ void main() {
 
   testWidgets("écran de connexion, passage à l'arabe (droite à gauche)", (tester) async {
     final state = _state(MockClient((r) async => _json({})));
-    await tester.pumpWidget(AquaPulseApp(state: state));
+    await tester.pumpWidget(EcoAlertApp(state: state));
     await state.init();
     await tester.pumpAndSettle();
     expect(find.text('Se connecter'), findsOneWidget);
@@ -39,7 +39,7 @@ void main() {
       }
       return _json({'detail': {'code': 'mfa_invalid', 'message': 'Code de double authentification incorrect.'}}, 401);
     }));
-    await tester.pumpWidget(AquaPulseApp(state: state));
+    await tester.pumpWidget(EcoAlertApp(state: state));
     await state.init();
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('email')), 'agent@test.tn');
@@ -55,7 +55,7 @@ void main() {
 
   testWidgets('création de compte avec vérification d\'e-mail : retour à la connexion avec un message', (tester) async {
     final state = _state(MockClient((r) async => _json({'id': 3, 'status': 'active', 'email_verification': true}, 201)));
-    await tester.pumpWidget(AquaPulseApp(state: state));
+    await tester.pumpWidget(EcoAlertApp(state: state));
     await state.init();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Créer un compte citoyen').first);

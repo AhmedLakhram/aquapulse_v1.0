@@ -1,4 +1,4 @@
-"""Tables d'AquaPulse décrites avec SQLAlchemy 2.
+"""Tables d'EcoAlert décrites avec SQLAlchemy 2.
 
 Ce fichier est la référence du schéma. Les migrations Alembic (`backend/migrations/versions/`)
 le suivent révision par révision :
@@ -337,7 +337,7 @@ app_feedback = Table(
 # Créées par la révision 0007 ; jamais écrites par l'application.
 POSTGRES_ONLY = {"incidents": {"geog"}, "admin_areas": {"geom"}}
 
-# Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base AquaPulse existante
+# Colonnes de la v0.3 (révision 0001) : sert à reconnaître une base EcoAlert existante
 LEGACY_COLUMNS = {
     "incidents": ["id", "net", "kind", "src", "gov", "place", "lat", "lng", "level", "users", "eta", "status",
                   "description", "agent", "prob", "created_at", "updated_at"],

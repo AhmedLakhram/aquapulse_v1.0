@@ -2,6 +2,22 @@
 
 ## v1.0 — en cours
 
+### 2026-11-16 — Nouveau nom « EcoAlert TN », préparation de la mise en ligne, APK signé
+**Nom** : le site, l'application, les e-mails et la double authentification s'appellent maintenant **EcoAlert TN** (choix d'Ahmed). Les identifiants techniques gardent « aquapulse » (variables `AQUAPULSE_*`, dossiers, dépôt GitHub), pour ne rien casser. Traductions arabes mises à jour (le nom reste en lettres latines).
+
+**Application Android** : identifiant définitif **`com.ecoalert.tn`** (changé avant toute distribution). APK de version **signé** avec une clé créée pour le projet (RSA 4096 bits, valable 27 ans), rangée **hors du dépôt** (`C:\Users\ahmed\.ecoalert\`) ; `mobile/android/key.properties` est ignoré par Git. Sans ce fichier, la version n'est jamais signée avec la clé de débogage. Contournement documenté d'un plantage de l'outil « lint » d'Android avec Java 17.
+
+**Mise en ligne (Render + Supabase)** — guide pas à pas `docs/DEPLOIEMENT.md`, fichier `render.yaml`
+- Stockage **Supabase** (`AQUAPULSE_STORAGE=supabase`, bucket privé) pour les photos et les APK : le disque de Render est effacé à chaque redémarrage. L'APK est donné par une **URL signée Supabase de 5 minutes**, après vérification du lien EcoAlert.
+- Le mode production refuse maintenant de démarrer avec le stockage local ou sans les variables Supabase.
+- Base Supabase par son « pooler » : requêtes préparées désactivées (incompatibles avec PgBouncer).
+- Derrière le proxy de Render : vraie adresse IP des visiteurs (`--proxy-headers`), indispensable aux limites anti-abus.
+- Comptes à créer par Ahmed : Render, Supabase, Brevo (e-mails). Aucune valeur secrète dans Git.
+
+**Page `/mobile-app`** : version publiée et empreinte SHA-256, demande d'accès à la bêta, téléchargement par lien personnel (10 minutes), mode d'installation. **Admin → onglet « Bêta Android »** : envoi de l'APK, publication / retrait, nombre de téléchargements, testeurs (accepter, retirer, ajouter par e-mail), retours des testeurs. 80 nouveaux textes en arabe.
+
+**Vérifications** : nouveau `tests/test_storage_supabase.py` (fausse API Supabase) et nouveaux cas de refus en production. **154/154 sur SQLite (+1 ignoré : PostGIS) et 155/155 sur PostgreSQL** ; `flutter analyze` sans remarque, `flutter test` 12/12. **Circuit complet testé en local avec le vrai APK signé** (53,6 Mo) : envoi par l'admin, empreinte identique, publication, testeur accepté, lien signé, fichier téléchargé identique. Page `/mobile-app` vérifiée dans le navigateur. Pas encore en ligne : en attente des comptes.
+
 ### 2026-11-15 — Phase 5 (début) : application Android Flutter
 Nouveau dossier `mobile/` (Flutter 3.50, branche `phase5/mobile`), identifiant **`com.aquapulse.tn`**. Même API que le site ; aucune publication sur les magasins d'applications. Mode d'emploi : `mobile/README.md`.
 

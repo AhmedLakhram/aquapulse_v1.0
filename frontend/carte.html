@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carte nationale des incidents — AquaPulse TN</title>
+<title>Carte nationale des incidents — EcoAlert TN</title>
 <link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
 <script src="/static/assets/i18n.js"></script>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
@@ -194,7 +194,7 @@ const LAYERS = [
   ["sched", "Zones d'interruptions programmées", "repeating-linear-gradient(45deg,#3b7bd6aa 0 4px,#3b7bd633 4px 8px)", true],
   ["temp", "Carte thermique (température)", "linear-gradient(90deg,rgb(70,170,220),rgb(240,200,60),rgb(200,30,40))", false],
   ["heat", "Densité des incidents (heatmap)", "linear-gradient(90deg,#3b7bd6,#3ddc84,#f0c000,#d6342c)", false],
-  ["risk", "Zones à risque AquaPulse AI", "repeating-linear-gradient(90deg,#7a4fd6 0 5px,#efe9fb 5px 8px)", false],
+  ["risk", "Zones à risque EcoAlert AI", "repeating-linear-gradient(90deg,#7a4fd6 0 5px,#efe9fb 5px 8px)", false],
   ["markers", "Marqueurs d'incidents", "#0a2540", true],
   ["cluster", "Regrouper les marqueurs proches", "#5f7184", true]
 ];
@@ -355,7 +355,7 @@ function wxBlock(g) {
 function riskBlock(g, net) {
   const r = risks.find(x => x.gov === g && x.net === net); if (!r) return "";
   const col = LEVEL[r.level][1];
-  return `<h6>Indice de risque AquaPulse AI · ${g}</h6>
+  return `<h6>Indice de risque EcoAlert AI · ${g}</h6>
     <div class="row" style="display:block;border:0"><b style="color:${col}">${r.score}/100 · ${LEVEL[r.level][0]}</b><div class="bar"><i style="width:${r.score}%;background:${col}"></i></div></div>
     ${r.factors.slice(0, 4).map(f => `<div class="fac"><span>${esc(f.detail)}</span><b>+${f.pts}</b></div>`).join("") || '<div class="fac"><span>Aucun facteur aggravant</span></div>'}
     <div class="hint">Indice expliqué, pas une probabilité. <a href="${APSite.href("/ia")}">Comment est-il calculé ?</a></div>`;

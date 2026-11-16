@@ -5,7 +5,11 @@ GET /api/attachments/{id}/file, qui vérifie les droits à chaque lecture.
 
 AQUAPULSE_STORAGE :
 - local (défaut) : dossier AQUAPULSE_UPLOAD_DIR (par défaut backend/uploads, hors de Git et hors du site) ;
-- (phase 8) supabase : bucket privé Supabase Storage, même interface (put / get / delete).
+- supabase : bucket PRIVÉ de Supabase Storage (production : le disque de Render est effacé à chaque
+  redémarrage). Variables : AQUAPULSE_SUPABASE_URL (https://xxxx.supabase.co),
+  AQUAPULSE_SUPABASE_SERVICE_KEY (clé « service_role » : serveur uniquement, jamais dans le site ni l'appli),
+  AQUAPULSE_SUPABASE_BUCKET (défaut : ecoalert-private). Les gros fichiers (APK) sont donnés par une URL
+  signée Supabase valable quelques minutes.
 Les clés sont générées par le serveur (jamais à partir d'un nom de fichier envoyé par l'utilisateur).
 """
 import os
@@ -64,8 +68,70 @@ def new_key(ext: str) -> str:
     return secrets.token_hex(16) + "." + ext
 
 
+class SupabaseStorage:
+    """Même interface que LocalStorage, sur l'API REST de Supabase Storage (bucket privé)."""
+
+    def __init__(self, url: str, key: str, bucket: str, client=None) -> None:
+        import httpx
+        self.base = url.rstrip("/") + "/storage/v1"
+        self.bucket = bucket
+        self.http = client or httpx.Client(timeout=120, headers={"Authorization": f"Bearer {key}", "apikey": key})
+
+    def _obj(self, key: str) -> str:
+        if not _KEY_RE.match(key):
+            raise ValueError("clé de stockage invalide")
+        return f"{self.base}/object/{self.bucket}/{key}"
+
+    @staticmethod
+    def _mime(key: str) -> str:
+        return {"webp": "image/webp", "apk": "application/vnd.android.package-archive"}.get(
+            key.rsplit(".", 1)[-1], "application/octet-stream")
+
+    def put(self, key: str, data: bytes) -> None:
+        r = self.http.post(self._obj(key), content=data, headers={"Content-Type": self._mime(key), "x-upsert": "false"})
+        r.raise_for_status()
+
+    def put_file(self, key: str, src: str | Path) -> None:
+        with open(src, "rb") as f:                       # envoyé en flux
+            r = self.http.post(self._obj(key), content=f, headers={"Content-Type": self._mime(key), "x-upsert": "false"})
+        r.raise_for_status()
+        os.remove(src)
+
+    def temp_path(self) -> Path:
+        import tempfile
+        return Path(tempfile.gettempdir()) / (secrets.token_hex(16) + ".part")
+
+    def get(self, key: str) -> bytes:
+        r = self.http.get(self._obj(key))
+        if r.status_code in (400, 404):
+            raise FileNotFoundError(key)
+        r.raise_for_status()
+        return r.content
+
+    def delete(self, key: str) -> None:
+        r = self.http.request("DELETE", f"{self.base}/object/{self.bucket}", json={"prefixes": [key]})
+        if r.status_code not in (200, 404):
+            r.raise_for_status()
+
+    def signed_url(self, key: str, seconds: int, filename: str | None = None) -> str:
+        r = self.http.post(f"{self.base}/object/sign/{self.bucket}/{key}", json={"expiresIn": seconds})
+        r.raise_for_status()
+        url = self.base + r.json()["signedURL"]
+        return url + (f"&download={filename}" if filename else "")
+
+
+_backend = None
+
+
 def backend():
+    """Stockage choisi par AQUAPULSE_STORAGE (une seule instance pour Supabase : connexions réutilisées)."""
+    global _backend
     kind = os.environ.get("AQUAPULSE_STORAGE", "local")
-    if kind != "local":
-        raise RuntimeError(f"Stockage « {kind} » non disponible dans cette version (prévu en phase 8)")
-    return LocalStorage(os.environ.get("AQUAPULSE_UPLOAD_DIR", str(BACKEND_DIR / "uploads")))
+    if kind == "local":
+        return LocalStorage(os.environ.get("AQUAPULSE_UPLOAD_DIR", str(BACKEND_DIR / "uploads")))
+    if kind == "supabase":
+        if _backend is None:
+            _backend = SupabaseStorage(os.environ["AQUAPULSE_SUPABASE_URL"], os.environ["AQUAPULSE_SUPABASE_SERVICE_KEY"],
+                                       os.environ.get("AQUAPULSE_SUPABASE_BUCKET", "ecoalert-private"))
+        return _backend
+    raise RuntimeError(f"AQUAPULSE_STORAGE inconnu : {kind} (local ou supabase)")

@@ -1,4 +1,4 @@
-package com.aquapulse.aquapulse_tn
+package com.ecoalert.tn
 
 import io.flutter.embedding.android.FlutterActivity
 

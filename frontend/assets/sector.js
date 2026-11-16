@@ -40,7 +40,7 @@
       <td style="min-width:150px"><b style="color:${LEVEL[x.level][1]}">${x.score}/100</b><div class="meter"><i style="width:${x.score}%;background:${LEVEL[x.level][1]}"></i></div></td>
       <td>${x.factors.length ? AP.esc(x.factors[0].detail) : "Aucun facteur aggravant"}</td></tr>`).join("");
     $("riskNote").textContent = wx.simulated ? "Météo simulée : l'API Open-Meteo n'a pas répondu. Les indices sont indicatifs."
-      : "Météo du jour : Open-Meteo. Indice expliqué facteur par facteur sur la page AquaPulse AI.";
+      : "Météo du jour : Open-Meteo. Indice expliqué facteur par facteur sur la page EcoAlert AI.";
   }
 
   const d = await draw(false);

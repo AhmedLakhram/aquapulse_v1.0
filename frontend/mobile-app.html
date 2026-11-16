@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Android — EcoAlert TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/site.js"></script>
+<style>
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;max-width:760px;margin:0 auto 18px}
+.box h3{color:var(--navy);margin-bottom:8px}
+.box p,.box li{color:var(--muted)}
+.box ol{margin:8px 0 0 20px}.box li{margin:6px 0}
+.sha{font-family:monospace;font-size:13px;word-break:break-all;background:#f2f6fa;border:1px solid var(--line);border-radius:8px;padding:8px 10px;direction:ltr;text-align:left;display:block;margin-top:6px;color:var(--navy)}
+.state{display:inline-block;padding:4px 12px;border-radius:12px;font-weight:700;font-size:13px;color:#fff;background:#5f7184}
+.state.ok{background:#267f4b}.state.wait{background:#b35f00}.state.no{background:#6b717a}
+.dl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.field{margin-top:12px}.field label{display:block;font-weight:600;color:var(--navy);margin-bottom:4px}
+.field input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
+</style>
+</head>
+<body>
+<script>APSite.header('mobile')</script>
+<div class="page">
+<section class="hero sm"><div class="orb" style="width:520px;height:520px;right:-120px;top:-160px"></div><div class="wrap">
+  <div class="crumbs"><a href="/">Accueil</a> › Application Android</div>
+  <span class="eyebrow" style="color:#7fe7ea">Bêta privée</span>
+  <h1>EcoAlert TN sur votre <em>téléphone</em></h1>
+  <p class="lead">Signalez une coupure avec le GPS et une photo, suivez sa résolution et recevez les nouvelles de STEG et de la SONEDE.</p>
+</div><svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C240 120 480 20 720 60 C960 100 1200 30 1440 70 V120 H0Z" fill="#f5f8fb"/></svg></section>
+
+<section class="sec"><div class="wrap">
+  <div class="box">
+    <h3>Version disponible</h3>
+    <div id="latest"><p>Chargement…</p></div>
+  </div>
+  <div class="box">
+    <h3>Mon accès à la bêta</h3>
+    <div id="me"><p>Chargement…</p></div>
+  </div>
+  <div class="box">
+    <h3>Installer l'application</h3>
+    <ol>
+      <li>Téléchargez le fichier APK avec votre lien personnel (valable 10 minutes).</li>
+      <li>Vérifiez si vous le souhaitez que son empreinte SHA-256 est identique à celle affichée sur cette page.</li>
+      <li>Ouvrez le fichier ; Android demande d'autoriser l'installation depuis votre navigateur : acceptez pour cette fois.</li>
+      <li>Connectez-vous avec le même compte que sur le site.</li>
+    </ol>
+    <p style="margin-top:10px">L'application n'est pas publiée sur Google Play : elle est réservée aux testeurs acceptés. Ne transmettez pas le fichier ni votre lien.</p>
+  </div>
+</div></section>
+</div>
+<script>APSite.footer()</script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = AP.esc;
+const mb = n => (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+const when = t => new Date(t).toLocaleDateString(document.documentElement.lang === 'ar' ? 'ar-TN' : 'fr-FR');
+
+async function showLatest() {
+  try {
+    const l = await AP.api('/api/beta/latest', {auth: false});
+    $('latest').innerHTML = l.available
+      ? `<p>Version <b translate="no">${esc(l.version_name)}</b> · <span translate="no">${mb(l.size)}</span>${l.published_at ? ` · <span translate="no">${when(l.published_at)}</span>` : ''}</p>
+         <p style="margin-top:8px">Empreinte SHA-256 du fichier :</p><code class="sha" translate="no">${esc(l.sha256)}</code>`
+      : '<p>Aucune version publiée pour le moment.</p>';
+  } catch (e) { $('latest').innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+
+async function showMe() {
+  const s = AP.session();
+  if (!s) {
+    $('me').innerHTML = `<p>Connectez-vous ou créez un compte citoyen pour demander l'accès.</p>
+      <div class="dl"><a class="btn sm" href="/login?next=/mobile-app">Connexion</a><a class="btn line sm" href="/login?tab=citizen&next=/mobile-app">Créer un compte citoyen</a></div>`;
+    return;
+  }
+  let me;
+  try { me = await AP.api('/api/beta/me'); }
+  catch (e) { $('me').innerHTML = `<p>${esc(e.message)}</p>`; return; }
+  if (me.status === 'active') {
+    $('me').innerHTML = `<p><span class="state ok">Testeur accepté</span></p>` + (me.releases.length
+      ? me.releases.map((r, i) => `<div class="dl"><button class="btn sm" onclick="download(${r.id})">Télécharger la version <span translate="no">${esc(r.version_name)}</span></button>
+          ${i === 0 ? '' : '<small>(ancienne version)</small>'}</div>`).join('')
+      : '<p style="margin-top:8px">Aucune version publiée pour le moment.</p>');
+  } else if (me.status === 'requested') {
+    $('me').innerHTML = `<p><span class="state wait">Demande envoyée</span></p><p style="margin-top:8px">L'administrateur doit accepter votre demande. Revenez sur cette page ensuite.</p>`;
+  } else if (me.status === 'revoked') {
+    $('me').innerHTML = `<p><span class="state no">Accès retiré</span></p><p style="margin-top:8px">Contactez l'administrateur si c'est une erreur.</p>`;
+  } else {
+    $('me').innerHTML = `<p>Demandez à rejoindre les testeurs. Indiquez si vous le voulez votre modèle de téléphone.</p>
+      <div class="field"><label for="note">Téléphone (facultatif)</label><input id="note" maxlength="300" placeholder="ex. Samsung A14, Android 14"></div>
+      <div class="dl"><button class="btn sm" onclick="requestAccess()">Demander l'accès</button></div>`;
+  }
+}
+
+async function requestAccess() {
+  try { await AP.api('/api/beta/request', {method: 'POST', body: {note: ($('note').value || '').trim()}}); AP.toast('Demande envoyée.'); showMe(); }
+  catch (e) { AP.toast(e.message, true); }
+}
+
+async function download(id) {
+  try {
+    const l = await AP.api(`/api/beta/releases/${id}/link`);
+    location.href = l.url;                      // lien signé, valable 10 minutes, lié à votre compte
+  } catch (e) { AP.toast(e.message, true); }
+}
+
+showLatest(); showMe();
+APData.load().then(d => APSite.live(d.online));
+</script>
+</body>
+</html>

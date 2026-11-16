@@ -1,4 +1,4 @@
-"""Copie une base SQLite AquaPulse (v0.3) vers une base PostgreSQL neuve.
+"""Copie une base SQLite EcoAlert (v0.3) vers une base PostgreSQL neuve.
 
     cd backend
     python -m app.sqlite_to_postgres --target "postgresql+psycopg://…/aquapulse" --dry-run
@@ -6,7 +6,7 @@
 
 Garanties :
 - la base source est ouverte en LECTURE SEULE (`mode=ro`) : elle n'est jamais modifiée ;
-- la base cible doit être neuve (aucune table AquaPulse, aucune version Alembic) : rien n'est écrasé ;
+- la base cible doit être neuve (aucune table EcoAlert, aucune version Alembic) : rien n'est écrasé ;
 - tout se fait dans UNE transaction : schéma (Alembic 0001), copie, vérification, mise à jour vers la
   dernière révision. Si un compte de lignes ou un identifiant diffère, tout est annulé ;
 - `--dry-run` fait tout le travail puis annule : rien n'est écrit dans la cible ;
@@ -59,7 +59,7 @@ def open_source_readonly(path: Path) -> sqlite3.Connection:
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for t, cols in models.LEGACY_COLUMNS.items():
         if t not in tables:
-            raise MigrationError(f"La source n'a pas de table « {t} » : ce n'est pas une base AquaPulse v0.3.")
+            raise MigrationError(f"La source n'a pas de table « {t} » : ce n'est pas une base EcoAlert v0.3.")
         actual = [r[1] for r in c.execute(f"PRAGMA table_info({t})")]
         if set(actual) != set(cols):
             raise MigrationError(f"Table « {t} » de la source : colonnes inattendues ({', '.join(actual)}).")

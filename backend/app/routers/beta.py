@@ -17,7 +17,7 @@ import zipfile
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .. import db, security, storage
@@ -168,11 +168,17 @@ def download(release_id: int, request: Request, u: int = Query(...), e: int = Qu
             raise HTTPException(404, "Version introuvable")
         c.execute("INSERT INTO app_downloads(release_id,user_id,at,ip_hash) VALUES(?,?,?,?)",
                   (release_id, u, db.now_ms(), hashlib.sha256(client_ip(request).encode()).hexdigest()[:32]))
-    path = storage.backend().local_path(r["storage_key"])
+    store = storage.backend()
+    filename = f"ecoalert-tn-{r['version_name']}.apk"
+    if hasattr(store, "signed_url"):
+        # Supabase : redirection vers une URL signée du bucket privé, valable 5 minutes
+        return RedirectResponse(store.signed_url(r["storage_key"], 300, filename), status_code=302,
+                                headers={"Cache-Control": "private, no-store"})
+    path = store.local_path(r["storage_key"])
     if not path.exists():
         raise HTTPException(404, "Fichier absent du stockage")
     return FileResponse(path, media_type="application/vnd.android.package-archive",
-                        filename=f"aquapulse-tn-{r['version_name']}.apk",
+                        filename=filename,
                         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 

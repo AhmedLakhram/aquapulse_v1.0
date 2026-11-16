@@ -9,12 +9,12 @@ import 'theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState(Api());
-  runApp(AquaPulseApp(state: state));
+  runApp(EcoAlertApp(state: state));
   state.init();
 }
 
-class AquaPulseApp extends StatelessWidget {
-  const AquaPulseApp({super.key, required this.state});
+class EcoAlertApp extends StatelessWidget {
+  const EcoAlertApp({super.key, required this.state});
   final AppState state;
 
   @override
@@ -24,7 +24,7 @@ class AquaPulseApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: state,
         builder: (context, _) => MaterialApp(
-          title: 'AquaPulse TN',
+          title: 'EcoAlert TN',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           // Arabe : mise en page de droite à gauche automatique

@@ -1,4 +1,4 @@
-/* AquaPulse TN — langues (français par défaut, arabe avec mise en page de droite à gauche).
+/* EcoAlert TN — langues (français par défaut, arabe avec mise en page de droite à gauche).
 
    Chargé dans <head>, sans defer, sur toutes les pages.
    - Le dictionnaire arabe (i18n-ar.js) n'est téléchargé QUE si l'arabe est choisi (Green IT).

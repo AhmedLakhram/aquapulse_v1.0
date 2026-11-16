@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Signature de version : android/key.properties (ignoré par Git) pointe vers le keystore rangé hors du dépôt.
+// Sans ce fichier, la version « release » n'est pas signée (inutilisable pour la distribution).
+val keyProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,7 +14,7 @@ plugins {
 }
 
 android {
-    namespace = "com.aquapulse.aquapulse_tn"
+    namespace = "com.ecoalert.tn"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +24,8 @@ android {
     }
 
     defaultConfig {
-        // Identifiant définitif de l'application (choisi le 2026-11-15). Ne plus le changer après distribution.
-        applicationId = "com.aquapulse.tn"
+        // Identifiant définitif de l'application EcoAlert TN (choisi le 2026-11-16). Ne plus le changer après distribution.
+        applicationId = "com.ecoalert.tn"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +38,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (keyProps.containsKey("storeFile")) {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Jamais signée avec la clé de débogage : sans key.properties, l'APK de version reste non signé.
+            if (keyProps.containsKey("storeFile")) signingConfig = signingConfigs.getByName("release")
         }
     }
 }

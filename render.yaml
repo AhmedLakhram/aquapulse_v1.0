@@ -1,0 +1,58 @@
+# EcoAlert TN — déploiement sur Render (Blueprint). Guide pas à pas : docs/DEPLOIEMENT.md
+# Le serveur FastAPI sert à la fois l'API, le WebSocket et le site (frontend/).
+# Aucune valeur secrète ici : les variables marquées « sync: false » sont saisies dans le tableau de bord Render.
+services:
+  - type: web
+    name: ecoalert-tn
+    runtime: python
+    plan: free
+    region: frankfurt                 # le plus proche de la Tunisie
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # --proxy-headers : vraie adresse IP des visiteurs derrière le proxy de Render (limites anti-abus)
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /api/health
+    autoDeploy: false                 # mise en ligne seulement quand on la déclenche
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: AQUAPULSE_ENV
+        value: production
+      - key: AQUAPULSE_SECRET
+        generateValue: true           # clé aléatoire créée par Render, jamais visible dans Git
+      - key: AQUAPULSE_SEED
+        value: "0"
+      # Base PostgreSQL + PostGIS de Supabase (chaîne « Session pooler » ou « Transaction pooler »),
+      # sous la forme postgresql+psycopg://postgres.xxxx:MOT_DE_PASSE@aws-0-eu-central-1.pooler.supabase.com:6543/postgres
+      - key: AQUAPULSE_DATABASE_URL
+        sync: false
+      # Fichiers privés (photos, APK) : bucket privé Supabase Storage
+      - key: AQUAPULSE_STORAGE
+        value: supabase
+      - key: AQUAPULSE_SUPABASE_URL
+        sync: false
+      - key: AQUAPULSE_SUPABASE_SERVICE_KEY
+        sync: false
+      - key: AQUAPULSE_SUPABASE_BUCKET
+        value: ecoalert-private
+      # Premier administrateur : à retirer du tableau de bord après le premier démarrage
+      - key: AQUAPULSE_ADMIN_EMAIL
+        sync: false
+      - key: AQUAPULSE_ADMIN_PASSWORD
+        sync: false
+      # Adresse publique du site (https://ecoalert-tn.onrender.com ou votre domaine)
+      - key: AQUAPULSE_PUBLIC_URL
+        sync: false
+      # E-mails (vérification d'adresse, mot de passe oublié) : fournisseur SMTP, ex. Brevo
+      - key: AQUAPULSE_MAIL_BACKEND
+        value: smtp
+      - key: AQUAPULSE_SMTP_HOST
+        sync: false
+      - key: AQUAPULSE_SMTP_PORT
+        value: "587"
+      - key: AQUAPULSE_SMTP_USER
+        sync: false
+      - key: AQUAPULSE_SMTP_PASSWORD
+        sync: false
+      - key: AQUAPULSE_MAIL_FROM
+        sync: false

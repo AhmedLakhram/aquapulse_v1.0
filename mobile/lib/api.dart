@@ -1,4 +1,4 @@
-/// Client de l'API AquaPulse.
+/// Client de l'API EcoAlert.
 ///
 /// Sessions (même règles que le site, mode « mobile » du serveur) :
 /// - jeton d'accès (15 min) gardé en MÉMOIRE seulement ;

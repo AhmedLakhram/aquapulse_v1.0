@@ -1,4 +1,4 @@
-"""AquaPulse TN — assemblage de l'application FastAPI."""
+"""EcoAlert TN — assemblage de l'application FastAPI."""
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -21,7 +21,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="AquaPulse TN API", version="1.0.0-dev", lifespan=lifespan)
+app = FastAPI(title="EcoAlert TN API", version="1.0.0-dev", lifespan=lifespan)
 
 # Site hébergé ailleurs que l'API (ex. Cloudflare Pages → Render) : origines listées explicitement.
 if settings.cors_origins():
@@ -109,6 +109,7 @@ app.add_api_route("/a-propos", _page("apropos.html"), include_in_schema=False)
 app.add_api_route("/login", _page("login.html"), include_in_schema=False)
 app.add_api_route("/agent", _page("agent.html"), include_in_schema=False)
 app.add_api_route("/admin", _page("admin.html"), include_in_schema=False)
+app.add_api_route("/mobile-app", _page("mobile-app.html"), include_in_schema=False)
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")

@@ -1,4 +1,4 @@
-/* AquaPulse TN — utilitaires communs : session, appels API, garde d'accès */
+/* EcoAlert TN — utilitaires communs : session, appels API, garde d'accès */
 const AP = (() => {
   const KEY = 'ap_session';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));

@@ -1,4 +1,4 @@
-# Intégrer AquaPulse dans votre projet existant
+# Intégrer EcoAlert dans votre projet existant
 
 Je n'ai pas vu le code de votre projet actuel. Ce guide est donc volontairement **prudent** : il avance par
 étapes, et chaque étape peut être annulée. Si vous m'envoyez l'arborescence de votre projet
@@ -9,7 +9,7 @@ Je n'ai pas vu le code de votre projet actuel. Ce guide est donc volontairement 
 Avant toute chose, copiez tout votre projet, **base de données `.db` comprise** :
 
 ```bash
-cp -r MonProjet MonProjet_SAUVEGARDE        # ou : git add -A && git commit -m "avant AquaPulse v0.2"
+cp -r MonProjet MonProjet_SAUVEGARDE        # ou : git add -A && git commit -m "avant EcoAlert v0.2"
 ```
 
 ## Étape 1 — Décompresser à côté, jamais par-dessus
@@ -31,7 +31,7 @@ Ouvrez http://127.0.0.1:8001. Notez le mot de passe administrateur affiché dans
 Vérifiez que tout fonctionne : inscription, connexion agent, validation, carte.
 Votre projet actuel n'a pas été touché et reste sur son port habituel.
 
-> AquaPulse utilise **son propre fichier** `backend/aquapulse.db`. Il ne lit ni ne modifie votre base
+> EcoAlert utilise **son propre fichier** `backend/aquapulse.db`. Il ne lit ni ne modifie votre base
 > existante. S'il est pointé par erreur vers une base qui contient déjà une table `users` ou
 > `incidents` d'une autre structure, il **refuse de démarrer** avec un message explicite et ne change rien.
 
@@ -39,12 +39,12 @@ Votre projet actuel n'a pas été touché et reste sur son port habituel.
 
 ### Option A (la plus simple) — Garder les deux applications côte à côte
 
-Vous gardez votre projet tel quel et AquaPulse tourne en parallèle (autre port, ou autre sous-domaine).
-Aucun conflit possible. Recommandée tant que vos anciennes pages et AquaPulse coexistent.
+Vous gardez votre projet tel quel et EcoAlert tourne en parallèle (autre port, ou autre sous-domaine).
+Aucun conflit possible. Recommandée tant que vos anciennes pages et EcoAlert coexistent.
 
 ### Option B — Remplacer l'interface et le backend par ceux-ci
 
-C'est la bonne option si AquaPulse doit devenir **le** projet. Dans votre dossier de projet :
+C'est la bonne option si EcoAlert doit devenir **le** projet. Dans votre dossier de projet :
 
 1. Renommez l'ancien dossier (`MonProjet` → `MonProjet_ancien`), ne le supprimez pas.
 2. Placez le dossier `aquapulse/` à la place.
@@ -52,7 +52,7 @@ C'est la bonne option si AquaPulse doit devenir **le** projet. Dans votre dossie
    (tables `incidents`, `users`, `scheduled`, voir `backend/app/db.py`). Envoyez-moi la structure de vos
    tables actuelles et j'écris le script de migration ; ne copiez pas la base à la main.
 
-### Option C — Ajouter les routes AquaPulse dans votre application FastAPI existante
+### Option C — Ajouter les routes EcoAlert dans votre application FastAPI existante
 
 À n'envisager que si votre `main.py` est déjà en FastAPI. Points d'attention :
 
@@ -72,12 +72,12 @@ C'est la bonne option si AquaPulse doit devenir **le** projet. Dans votre dossie
        app.include_router(r.router)
    ```
 3. **Conflits de routes** : si vous avez déjà `/api/auth/login`, `/api/incidents` ou `/api/me`, FastAPI
-   garde la première déclarée. Renommez les vôtres ou ajoutez un préfixe aux routeurs AquaPulse
+   garde la première déclarée. Renommez les vôtres ou ajoutez un préfixe aux routeurs EcoAlert
    (`app.include_router(auth.router, prefix="/aquapulse")`) — dans ce cas, mettez aussi à jour les
    chemins `/api/...` dans `frontend/assets/common.js` et les pages HTML.
-4. Le WebSocket `/ws` et les pages `/`, `/login`, `/agent`, `/admin` sont dans `main.py` d'AquaPulse : reprenez-les
+4. Le WebSocket `/ws` et les pages `/`, `/login`, `/agent`, `/admin` sont dans `main.py` d'EcoAlert : reprenez-les
    ou changez leurs chemins s'ils entrent en conflit.
-5. **Votre ancienne table `users`** : ne la remplacez pas. AquaPulse refusera de démarrer sur une base
+5. **Votre ancienne table `users`** : ne la remplacez pas. EcoAlert refusera de démarrer sur une base
    où `users` a une autre structure (voir étape 2). Gardez `AQUAPULSE_DB` sur un fichier distinct.
 
 ## Étape 4 — Les fichiers du site web

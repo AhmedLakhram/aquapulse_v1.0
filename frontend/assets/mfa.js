@@ -1,4 +1,4 @@
-/* AquaPulse TN — double authentification (agents STEG/SONEDE et administrateur).
+/* EcoAlert TN — double authentification (agents STEG/SONEDE et administrateur).
    Ajoute un bouton « Sécurité » dans la barre du haut et une fenêtre pour activer ou désactiver la protection.
    À charger après common.js. Tous les textes sont aussi dans i18n-ar.js. */
 (() => {

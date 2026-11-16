@@ -97,6 +97,14 @@ def check() -> None:
         problems.append(f"AQUAPULSE_MAIL_BACKEND inconnu : {mail_backend()} (console ou smtp).")
     if not public_url().startswith("https://"):
         problems.append("AQUAPULSE_PUBLIC_URL doit être l'adresse HTTPS du site (liens envoyés par e-mail).")
+    storage = os.environ.get("AQUAPULSE_STORAGE", "local")
+    if storage == "local":
+        problems.append("AQUAPULSE_STORAGE=supabase est obligatoire hors environnement local "
+                        "(le disque d'un hébergeur comme Render est effacé à chaque redémarrage : photos et APK perdus).")
+    elif storage == "supabase":
+        missing = [k for k in ("AQUAPULSE_SUPABASE_URL", "AQUAPULSE_SUPABASE_SERVICE_KEY") if not os.environ.get(k)]
+        if missing:
+            problems.append("Stockage Supabase : définir " + ", ".join(missing) + ".")
     if cookie_samesite() == "none" and not cookie_secure():
         problems.append("AQUAPULSE_COOKIE_SAMESITE=none impose AQUAPULSE_COOKIE_SECURE=1.")
     if problems:

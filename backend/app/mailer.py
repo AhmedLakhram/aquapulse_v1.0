@@ -25,7 +25,7 @@ def send(to: str, subject: str, body: str) -> None:
         return
     outbox.append({"to": to, "subject": subject, "body": body})
     del outbox[:-50]
-    text = f"\n[AquaPulse] E-mail (mode console, non envoyé) à {to}\n  Objet : {subject}\n{body}\n"
+    text = f"\n[EcoAlert] E-mail (mode console, non envoyé) à {to}\n  Objet : {subject}\n{body}\n"
     # La console Windows (cp1252) ne sait pas afficher l'arabe : caractères remplacés plutôt qu'une erreur
     enc = getattr(sys.stdout, "encoding", None) or "utf-8"
     print(text.encode(enc, errors="replace").decode(enc, errors="replace"), flush=True)
@@ -60,15 +60,15 @@ def send_safely(to: str, subject: str, body: str) -> bool:
 
 
 def verification_email(name: str, link: str) -> tuple[str, str]:
-    return ("AquaPulse TN — confirmez votre adresse e-mail",
-            f"Bonjour {name},\n\nPour activer votre compte AquaPulse TN, ouvrez ce lien (valable 48 heures) :\n"
+    return ("EcoAlert TN — confirmez votre adresse e-mail",
+            f"Bonjour {name},\n\nPour activer votre compte EcoAlert TN, ouvrez ce lien (valable 48 heures) :\n"
             f"{link}\n\nSi vous n'avez pas créé de compte, ignorez ce message.\n\n"
-            "مرحبًا،\nلتفعيل حسابك في AquaPulse TN، افتح الرابط أعلاه (صالح لمدة 48 ساعة).\n"
+            "مرحبًا،\nلتفعيل حسابك في EcoAlert TN، افتح الرابط أعلاه (صالح لمدة 48 ساعة).\n"
             "إذا لم تنشئ حسابًا، تجاهل هذه الرسالة.\n")
 
 
 def reset_email(name: str, link: str) -> tuple[str, str]:
-    return ("AquaPulse TN — réinitialisation du mot de passe",
+    return ("EcoAlert TN — réinitialisation du mot de passe",
             f"Bonjour {name},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure) :\n"
             f"{link}\n\nSi vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.\n\n"
             "مرحبًا،\nلاختيار كلمة مرور جديدة، افتح الرابط أعلاه (صالح لمدة ساعة واحدة).\n"

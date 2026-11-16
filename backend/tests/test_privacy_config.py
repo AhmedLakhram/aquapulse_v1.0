@@ -64,6 +64,9 @@ def prod(monkeypatch):
     monkeypatch.setenv("AQUAPULSE_SMTP_HOST", "smtp.exemple.tn")
     monkeypatch.setenv("AQUAPULSE_MAIL_FROM", "AquaPulse <ne-pas-repondre@exemple.tn>")
     monkeypatch.setenv("AQUAPULSE_PUBLIC_URL", "https://aquapulse.exemple.tn")
+    monkeypatch.setenv("AQUAPULSE_STORAGE", "supabase")
+    monkeypatch.setenv("AQUAPULSE_SUPABASE_URL", "https://projet.supabase.co")
+    monkeypatch.setenv("AQUAPULSE_SUPABASE_SERVICE_KEY", "cle-de-test")
     for k in ("AQUAPULSE_COOKIE_SAMESITE", "AQUAPULSE_COOKIE_SECURE", "AQUAPULSE_REQUIRE_EMAIL_VERIFICATION"):
         monkeypatch.delenv(k, raising=False)
     return monkeypatch
@@ -89,6 +92,8 @@ def test_production_secures_sessions_by_default(prod):
     ("AQUAPULSE_SMTP_HOST", "", "AQUAPULSE_SMTP_HOST"),
     ("AQUAPULSE_PUBLIC_URL", "http://aquapulse.tn", "AQUAPULSE_PUBLIC_URL"),
     ("AQUAPULSE_COOKIE_SECURE", "0", "AQUAPULSE_COOKIE_SECURE"),
+    ("AQUAPULSE_STORAGE", "local", "AQUAPULSE_STORAGE=supabase"),
+    ("AQUAPULSE_SUPABASE_SERVICE_KEY", "", "AQUAPULSE_SUPABASE_SERVICE_KEY"),
 ])
 def test_production_refuses_dangerous_settings(prod, var, value, expected):
     prod.setenv(var, value)

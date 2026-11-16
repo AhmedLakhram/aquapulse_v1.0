@@ -316,7 +316,7 @@ def test_websocket_broadcast(client, citizen):
 
 # ---------- Pages ----------
 def test_pages_are_served(client):
-    for path in ("/", "/carte", "/electricite", "/eau", "/ia", "/interruptions", "/a-propos", "/login", "/agent", "/admin"):
+    for path in ("/", "/carte", "/electricite", "/eau", "/ia", "/interruptions", "/a-propos", "/login", "/agent", "/admin", "/mobile-app"):
         r = client.get(path)
         assert r.status_code == 200 and "text/html" in r.headers["content-type"], path
     for asset in ("common.js", "site.js", "site.css", "data.js", "ai.js", "sector.js"):

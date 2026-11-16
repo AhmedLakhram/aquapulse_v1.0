@@ -18,6 +18,11 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// « lintVital » des modules Flutter (ex. image_picker_android) plante avec Java 17
+// (java.util.List.removeLast n'existe qu'à partir de Java 21) : vérification désactivée pour la version.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)

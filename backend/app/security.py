@@ -92,7 +92,7 @@ def token_digest(token: str) -> str:
 
 
 # ---------- Double authentification (TOTP, RFC 6238) ----------
-MFA_ISSUER = "AquaPulse TN"
+MFA_ISSUER = "EcoAlert TN"
 
 
 def new_mfa_secret() -> str:

@@ -1,4 +1,4 @@
-/* AquaPulse TN — données partagées : gouvernorats, libellés, données de démonstration,
+/* EcoAlert TN — données partagées : gouvernorats, libellés, données de démonstration,
    chargement depuis l'API avec cache court (navigation plus fluide entre les pages). */
 (function (root) {
   const GOV = {

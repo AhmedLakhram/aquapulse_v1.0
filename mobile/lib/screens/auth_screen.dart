@@ -141,7 +141,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 key: const Key('password'),
                 controller: pwd,
                 obscureText: true,
-                decoration: InputDecoration(labelText: tr('password'), helperText: mode == _Mode.register ? tr('password_rule') : null),
+                decoration: InputDecoration(
+                    labelText: tr('password'), helperText: mode == _Mode.register ? tr('password_rule') : null, helperMaxLines: 2),
                 autofillHints: [mode == _Mode.register ? AutofillHints.newPassword : AutofillHints.password],
                 onSubmitted: (_) => _submit(),
               ),

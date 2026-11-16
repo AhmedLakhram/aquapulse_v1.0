@@ -1,7 +1,8 @@
-# AquaPulse TN — instructions pour Claude Code
+# EcoAlert TN (ex-AquaPulse TN) — instructions pour Claude Code
 
 Plateforme tunisienne de suivi des incidents électriques (STEG) et hydriques (SONEDE) : citoyens, agents, administrateur.
-Ce dossier `aquapulse_v1.0` est la version en cours de transformation vers « AquaPulse TN 1.0 ».
+Ce dossier `aquapulse_v1.0` est la version en cours de transformation vers « EcoAlert TN 1.0 ».
+**Nom du produit : EcoAlert TN** (choisi par Ahmed le 2026-11-16). Les identifiants techniques gardent « aquapulse » (variables `AQUAPULSE_*`, dossiers, dépôt) : ne pas les renommer sans raison.
 
 - Cahier des charges complet : `docs/CAHIER_DES_CHARGES.md`
 - Audit de la v0.3 et plan par phases : `docs/AUDIT_ET_PLAN.md`
@@ -23,10 +24,12 @@ Ce dossier `aquapulse_v1.0` est la version en cours de transformation vers « Aq
 ```powershell
 cd backend
 .venv\Scripts\activate          # créer avant : python -m venv .venv ; pip install -r requirements.txt
-python -m pytest                # 150 tests sur SQLite (+1 PostGIS ignoré), tous verts au 2026-11-15
-.\scripts\test-postgres.ps1     # 151 tests sur PostgreSQL/PostGIS (Docker démarré)
-uvicorn app.main:app --reload   # http://127.0.0.1:8000  ·  API : /docs
+python -m pytest                # 154 tests sur SQLite (+1 PostGIS ignoré), tous verts au 2026-11-16
+.\scripts\test-postgres.ps1     # 155 tests sur PostgreSQL/PostGIS (Docker démarré)
+uvicorn app.main:app --reload --env-file .env   # http://127.0.0.1:8000  ·  API : /docs
 ```
+`backend/.env` (local, ignoré par Git) : clé de session fixe, administrateur `admin@aquapulse.tn` (mot de passe dans ce fichier), comptes de démonstration.
+Mise en ligne : `render.yaml` + guide `docs/DEPLOIEMENT.md` (Render + Supabase + SMTP Brevo ; comptes à créer par Ahmed).
 PostgreSQL + PostGIS local : `cd infra` puis `docker compose up -d` (mot de passe dans `infra/.env`, jamais versionné).
 Utiliser PostgreSQL pour l'API : `AQUAPULSE_DATABASE_URL=postgresql+psycopg://aquapulse:…@127.0.0.1:5433/aquapulse`.
 Migration d'une base SQLite v0.3 : `python -m app.sqlite_to_postgres --target <URL> --dry-run` (puis sans `--dry-run`).
@@ -41,6 +44,8 @@ Mode production strict : `AQUAPULSE_ENV=production` (refuse de démarrer si secr
   - `data/boundaries/` : 24 gouvernorats + 264 délégations (geoBoundaries / OpenStreetMap, **ODbL : attribution obligatoire**, voir `SOURCE.md`) ; régénération par `scripts/build_boundaries.py`.
 - `backend/tests/` : pytest (`conftest.py` crée une base temporaire et des comptes de test ; base PostgreSQL `*_test` si `AQUAPULSE_TEST_DATABASE_URL`).
 - `infra/` : `docker-compose.yml` (PostgreSQL 17 + PostGIS 3.5, port 5433 local).
+- `mobile/` : application Android Flutter (citoyens), identifiant **`com.ecoalert.tn`** ; `flutter test` ; mode d'emploi et signature dans `mobile/README.md`. Clé de signature hors du dépôt (`C:\Users\ahmed\.ecoalert\`), `mobile/android/key.properties` ignoré par Git : **ne jamais les versionner ni les perdre**.
+- `frontend/mobile-app.html` : page `/mobile-app` (version, empreinte SHA-256, demande d'accès, téléchargement par lien signé) ; onglet « Bêta Android » dans `admin.html`.
 - `frontend/` : HTML/CSS/JS sans build. `assets/site.js` (en-tête, pied de page, partenaires), `assets/common.js` (session, API), `assets/data.js` (libellés, mode démo hors ligne).
 - Langues : `assets/i18n.js` (moteur FR/AR, RTL, bouton de langue) + `assets/i18n-ar.js` (dictionnaire). **Tout nouveau texte visible doit être ajouté au dictionnaire arabe.** Lien direct : `?lang=ar`.
 - Logo : drapeau tunisien selon la loi organique 99-56 (`assets/img/logo-tn.svg`, icônes `app-icon-192/512.png` pour le mobile).
@@ -53,6 +58,6 @@ Phase 3 (branche `phase3/metier`) : cycle de vie des incidents + historique + co
 ## Ce qui reste (ordre conseillé — détail dans docs/AUDIT_ET_PLAN.md)
 1. Fusionner `phase3/metier` dans `main` (avec l'accord d'Ahmed) ; choisir le fournisseur SMTP de production.
 2. Phase 4 : frontend React + TypeScript + Vite + Tailwind + i18next (reprendre les traductions de `i18n-ar.js`), page `/mobile-app` (empreinte via `/api/beta/latest`), écrans bêta et administration des versions, contours `/api/boundaries` sur la carte avec l'attribution OpenStreetMap.
-3. Phase 5–6 : application Flutter Android (même API, WebSocket : jeton par message `auth`), APK signé, distribution privée par les liens signés de `/api/beta`.
+3. Phase 5–6 (branche `phase5/mobile`, en cours) : application citoyenne faite, APK signé, page `/mobile-app` ; reste la mise en ligne (comptes Render/Supabase/Brevo), les notifications push (Firebase) et l'espace agent mobile.
 4. Phase 7 : Green Impact (mesures réelles uniquement), détection d'anomalies simple et explicable.
 5. Phase 8 : déploiement Cloudflare Pages / Render / Supabase (stockage privé des photos et APK : `AQUAPULSE_STORAGE=supabase` à écrire), GitHub Actions, sauvegardes, chiffrement de la clé TOTP.
