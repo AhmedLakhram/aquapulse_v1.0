@@ -14,7 +14,8 @@ collent **directement dans les tableaux de bord** de Render et Supabase, jamais 
 4. **Storage → New bucket** : nom `ecoalert-private`, **Public bucket : désactivé** (privé).
 5. Noter, sans les envoyer à personne :
    - **Project Settings → Data API → Project URL** (`https://xxxx.supabase.co`) ;
-   - **Project Settings → API Keys → `service_role`** (clé secrète : serveur uniquement) ;
+   - **Project Settings → API Keys → Secret keys** (`sb_secret_…`), ou dans l'onglet *Legacy API Keys* la clé
+     `service_role` (clé secrète : serveur uniquement ; les deux fonctionnent) ;
    - **Connect → Connection string → Transaction pooler** (port 6543). La transformer en
      `postgresql+psycopg://postgres.xxxx:MOT_DE_PASSE@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`
      (remplacer `postgresql://` par `postgresql+psycopg://`).

@@ -7,7 +7,8 @@ AQUAPULSE_STORAGE :
 - local (défaut) : dossier AQUAPULSE_UPLOAD_DIR (par défaut backend/uploads, hors de Git et hors du site) ;
 - supabase : bucket PRIVÉ de Supabase Storage (production : le disque de Render est effacé à chaque
   redémarrage). Variables : AQUAPULSE_SUPABASE_URL (https://xxxx.supabase.co),
-  AQUAPULSE_SUPABASE_SERVICE_KEY (clé « service_role » : serveur uniquement, jamais dans le site ni l'appli),
+  AQUAPULSE_SUPABASE_SERVICE_KEY (clé secrète « sb_secret_… » ou ancienne « service_role » : serveur uniquement,
+  jamais dans le site ni l'appli),
   AQUAPULSE_SUPABASE_BUCKET (défaut : ecoalert-private). Les gros fichiers (APK) sont donnés par une URL
   signée Supabase valable quelques minutes.
 Les clés sont générées par le serveur (jamais à partir d'un nom de fichier envoyé par l'utilisateur).
@@ -75,7 +76,10 @@ class SupabaseStorage:
         import httpx
         self.base = url.rstrip("/") + "/storage/v1"
         self.bucket = bucket
-        self.http = client or httpx.Client(timeout=120, headers={"Authorization": f"Bearer {key}", "apikey": key})
+        # Nouvelle clé secrète Supabase (sb_secret_…) : en-tête apikey seulement (ce n'est pas un JWT).
+        # Ancienne clé service_role (JWT) : apikey + Authorization: Bearer.
+        headers = {"apikey": key} if key.startswith("sb_") else {"apikey": key, "Authorization": f"Bearer {key}"}
+        self.http = client or httpx.Client(timeout=120, headers=headers)
 
     def _obj(self, key: str) -> str:
         if not _KEY_RE.match(key):
