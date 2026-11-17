@@ -164,6 +164,7 @@ function actions(u) {
   if (u.status === 'active' && (u.role === 'steg' || u.role === 'sonede')) a.push(`<button class="btn sec" onclick="openPerimeter(${u.id})">Périmètre…</button>`);
   if (u.status === 'suspended') a.push(`<button class="btn" onclick="reactivate(${u.id})">Réactiver</button>`);
   if (u.mfa_enabled) a.push(`<button class="btn sec" onclick="mfaReset(${u.id})">Retirer la double authentification</button>`);
+  if (u.role !== 'admin') a.push(`<button class="btn sec" onclick="tempPassword(${u.id})">Mot de passe provisoire</button>`);
   return a.join('') || '<span class="muted">—</span>';
 }
 
@@ -183,6 +184,16 @@ function reactivate(id) { act(`/api/admin/users/${id}/reactivate`, 'POST', undef
 function mfaReset(id) {
   if (!confirm('Retirer la double authentification de ce compte (téléphone perdu) ? Ses sessions seront fermées.')) return;
   act(`/api/admin/users/${id}/mfa-reset`, 'POST', undefined, 'Double authentification retirée.');
+}
+
+async function tempPassword(id) {
+  const u = USERS.find(x => x.id === id);
+  if (!confirm(`Créer un mot de passe provisoire pour ${u.email} ? L'ancien ne marchera plus et ses sessions seront fermées.`)) return;
+  try {
+    const r = await AP.api(`/api/admin/users/${id}/temp-password`, {method: 'POST'});
+    prompt('Mot de passe provisoire (affiché une seule fois) : copiez-le et transmettez-le à la personne.', r.password);
+    loadAudit && document.querySelector('.tabs button.active').dataset.t === 'audit' && loadAudit();
+  } catch (e) { toast(e.message, true); }
 }
 
 /* Fenêtre de périmètre : sert à la validation ET à la modification */
@@ -215,7 +226,7 @@ const ACTIONS = {'agent.register': 'Demande de compte agent', 'agent.approve': '
   'password.set': 'Mot de passe changé (console)', 'email.verify': 'Adresse e-mail vérifiée',
   'beta.request': 'Demande de bêta Android', 'beta.tester.add': 'Testeur bêta ajouté', 'beta.tester.active': 'Testeur bêta accepté',
   'beta.tester.revoked': 'Testeur bêta retiré', 'beta.release.upload': 'APK envoyé', 'beta.release.publish': 'Version publiée',
-  'beta.release.unpublish': 'Version retirée', 'incident.transition': "Changement de statut d'un incident"};
+  'beta.release.unpublish': 'Version retirée', 'password.temp': 'Mot de passe provisoire créé', 'incident.transition': "Changement de statut d'un incident"};
 /* ---------- Bêta Android ---------- */
 const TST = {requested: 'Demande', active: 'Accepté', revoked: 'Retiré'};
 const FBS = {new: 'Nouveau', read: 'Lu', closed: 'Classé'};

@@ -829,7 +829,11 @@ text: {
 "Réservé aux testeurs acceptés de la bêta": "مخصص للمختبِرين المقبولين",
 "Aucun compte actif avec cette adresse": "لا يوجد حساب نشط بهذا العنوان",
 "Ce numéro de version (versionCode) existe déjà": "رقم النسخة (versionCode) موجود مسبقًا",
-"Votre accès à la bêta a été retiré. Contactez l'administrateur.": "تم سحب وصولك إلى النسخة التجريبية. اتصل بالمشرف."
+"Votre accès à la bêta a été retiré. Contactez l'administrateur.": "تم سحب وصولك إلى النسخة التجريبية. اتصل بالمشرف.",
+/* ---------- Administration : mot de passe provisoire ---------- */
+"Mot de passe provisoire": "كلمة مرور مؤقتة",
+"Mot de passe provisoire (affiché une seule fois) : copiez-le et transmettez-le à la personne.": "كلمة المرور المؤقتة (تُعرض مرة واحدة): انسخها وأرسلها إلى الشخص المعني.",
+"Mot de passe provisoire créé": "تم إنشاء كلمة مرور مؤقتة"
 },
 
 /* Phrases avec une partie variable */
@@ -853,7 +857,8 @@ patterns: [
   [/^(\d+) photos au maximum par personne pour un incident$/, "$1 صور كحد أقصى لكل شخص في حادث واحد"],
   [/^(\d+) photos au maximum par incident$/, "$1 صورة كحد أقصى لكل حادث"],
   [/^Signalement enregistré, mais la photo n'a pas pu être envoyée : (.+)$/, "تم تسجيل البلاغ، لكن تعذّر إرسال الصورة: $1"],
-  [/^La position indiquée se trouve dans le gouvernorat de (.+)$/, "الموقع المحدد يقع في ولاية $1"]
+  [/^La position indiquée se trouve dans le gouvernorat de (.+)$/, "الموقع المحدد يقع في ولاية $1"],
+  [/^Créer un mot de passe provisoire pour (.+) \? L'ancien ne marchera plus et ses sessions seront fermées\.$/, "إنشاء كلمة مرور مؤقتة لـ $1؟ لن تعمل كلمة المرور القديمة وسيتم إغلاق جلساته."]
 ],
 
 /* Remplacements à l'intérieur d'une phrase composée */

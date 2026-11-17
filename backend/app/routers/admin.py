@@ -4,7 +4,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 
 from .. import auth_tokens, db
-from ..deps import require
+from ..deps import login_fail_limiter, require
+from ..security import hash_password
 from ..schemas import ApproveIn, ReviewIn
 
 router = APIRouter(prefix="/api/admin")
@@ -93,6 +94,28 @@ def mfa_reset(uid: int, admin: dict = Depends(admin_only)):
         auth_tokens.revoke_all(c, uid)
         db.audit(c, admin["email"], "mfa.reset", str(uid), t["email"])
         return db.row_to_user(c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone())
+
+
+@router.post("/users/{uid}/temp-password")
+def temp_password(uid: int, admin: dict = Depends(admin_only)):
+    """Mot de passe provisoire (utilisateur qui a oublié le sien quand les e-mails ne partent pas).
+    Affiché UNE fois à l'administrateur, qui le transmet à la personne ; jamais stocké en clair ni journalisé.
+    Les sessions ouvertes de ce compte sont fermées."""
+    import secrets
+    import string
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        pwd = "".join(secrets.choice(alphabet) for _ in range(12))
+        if any(ch.isdigit() for ch in pwd) and any(ch.isalpha() for ch in pwd):
+            break
+    with db.conn() as c:
+        t = _target(c, uid, admin)
+        h, s = hash_password(pwd)
+        c.execute("UPDATE users SET pw_hash=?, salt=? WHERE id=?", (h, s, uid))
+        auth_tokens.revoke_all(c, uid)
+        db.audit(c, admin["email"], "password.temp", str(uid), t["email"])
+    login_fail_limiter.clear(t["email"])       # débloque un compte verrouillé après trop d'échecs
+    return {"password": pwd, "email": t["email"]}
 
 
 @router.put("/users/{uid}/govs")

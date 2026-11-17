@@ -250,3 +250,21 @@ def test_console_mail_survives_a_windows_console(monkeypatch):
     monkeypatch.setattr(sys, "stdout", fake)
     mailer.send("x@test.tn", *mailer.reset_email("Test", "http://lien"))
     assert mailer.outbox[-1]["to"] == "x@test.tn"
+
+
+def test_admin_temporary_password(client, admin, citizen):
+    """Quand les e-mails ne partent pas : l'admin donne un mot de passe provisoire (affiché une fois)."""
+    for _ in range(5):                                       # compte verrouillé par des échecs
+        client.post("/api/auth/login", json={"email": citizen["email"], "password": "faux-123"})
+    r = client.post(f"/api/admin/users/{citizen['id']}/temp-password", headers=admin)
+    assert r.status_code == 200
+    pwd = r.json()["password"]
+    assert len(pwd) == 12 and any(ch.isdigit() for ch in pwd)
+    assert client.get("/api/me", headers=citizen["headers"]).status_code == 200            # jeton d'accès encore valable 15 min
+    assert client.post("/api/auth/login", json={"email": citizen["email"], "password": citizen["password"]}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": citizen["email"], "password": pwd}).status_code == 200
+    log = client.get("/api/admin/audit", headers=admin).json()
+    assert any(e["action"] == "password.temp" and pwd not in (e["detail"] or "") for e in log)
+    admin_id = client.get("/api/me", headers=admin).json()["id"]
+    assert client.post(f"/api/admin/users/{admin_id}/temp-password", headers=admin).status_code == 403
+    assert client.post(f"/api/admin/users/{citizen['id']}/temp-password", headers=citizen["headers"]).status_code in (401, 403)
