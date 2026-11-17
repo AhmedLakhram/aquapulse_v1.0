@@ -54,8 +54,9 @@ def send_safely(to: str, subject: str, body: str) -> bool:
     try:
         send(to, subject, body)
         return True
-    except Exception:  # noqa: BLE001
-        log.exception("échec d'envoi d'e-mail")
+    except Exception as e:  # noqa: BLE001
+        # cause sur la même ligne (recherche facile dans les journaux de Render) ; jamais le mot de passe SMTP
+        log.error("échec d'envoi d'e-mail : %s : %s", type(e).__name__, str(e)[:300], exc_info=True)
         return False
 
 
