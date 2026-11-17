@@ -53,3 +53,24 @@ def test_keys_cannot_escape_the_bucket():
     s = _store(lambda req: httpx.Response(200))
     with pytest.raises(ValueError):
         s.get("../autre-bucket/secret.webp")
+
+
+def test_supabase_refusals_become_clear_errors(tmp_path):
+    from app.storage import StorageError
+    too_big = _store(lambda req: httpx.Response(400, json={"statusCode": "413", "error": "Payload too large",
+                                                            "message": "The object exceeded the maximum allowed size"}))
+    with pytest.raises(StorageError) as e:
+        too_big.put(KEY, b"x")
+    assert e.value.too_large and "trop gros" in str(e.value)
+    f = tmp_path / "y.part"
+    f.write_bytes(b"x")
+    denied = _store(lambda req: httpx.Response(403, json={"statusCode": "403", "message": "new row violates row-level security"}))
+    with pytest.raises(StorageError) as e:
+        denied.put_file(KEY, f)
+    assert not e.value.too_large and "403" in str(e.value) and "service" not in str(e.value)
+    assert not f.exists()                                       # fichier temporaire supprimé même en cas d'échec
+
+    def down(req):
+        raise httpx.ConnectError("réseau")
+    with pytest.raises(StorageError, match="injoignable"):
+        _store(down).put(KEY, b"x")

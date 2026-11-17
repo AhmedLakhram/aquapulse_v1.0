@@ -82,7 +82,10 @@ async def upload(incident_id: int, request: Request, visibility: Literal["agents
 
     key = storage.new_key(img["ext"])
     store = storage.backend()
-    store.put(key, img["data"])
+    try:
+        store.put(key, img["data"])
+    except storage.StorageError as e:
+        raise HTTPException(413 if e.too_large else 502, str(e)) from None
     try:
         with db.conn() as c:
             aid = c.insert(

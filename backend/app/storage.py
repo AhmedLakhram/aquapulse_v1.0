@@ -69,6 +69,14 @@ def new_key(ext: str) -> str:
     return secrets.token_hex(16) + "." + ext
 
 
+class StorageError(Exception):
+    """Le stockage a refusé ou n'a pas pu enregistrer un fichier. `too_large` : limite de taille dépassée."""
+
+    def __init__(self, message: str, too_large: bool = False) -> None:
+        super().__init__(message)
+        self.too_large = too_large
+
+
 class SupabaseStorage:
     """Même interface que LocalStorage, sur l'API REST de Supabase Storage (bucket privé)."""
 
@@ -91,15 +99,39 @@ class SupabaseStorage:
         return {"webp": "image/webp", "apk": "application/vnd.android.package-archive"}.get(
             key.rsplit(".", 1)[-1], "application/octet-stream")
 
+    @staticmethod
+    def _check(r) -> None:
+        """Traduit un refus de Supabase en message compréhensible (sans jamais y mettre la clé)."""
+        if r.status_code < 400:
+            return
+        try:
+            body = r.json()
+            detail = str(body.get("message") or body.get("error") or "")
+            code = str(body.get("statusCode") or r.status_code)
+        except ValueError:
+            detail, code = r.text[:200], str(r.status_code)
+        if code == "413" or r.status_code == 413 or "maximum allowed size" in detail:
+            raise StorageError("Fichier trop gros pour le stockage Supabase (limite de taille des fichiers du projet)",
+                               too_large=True)
+        raise StorageError(f"Stockage Supabase : refus {code} ({detail or 'sans détail'})")
+
+    def _post(self, key: str, content) -> None:
+        import httpx
+        try:
+            r = self.http.post(self._obj(key), content=content, headers={"Content-Type": self._mime(key), "x-upsert": "false"})
+        except httpx.HTTPError as e:
+            raise StorageError(f"Stockage Supabase injoignable ({type(e).__name__})") from None
+        self._check(r)
+
     def put(self, key: str, data: bytes) -> None:
-        r = self.http.post(self._obj(key), content=data, headers={"Content-Type": self._mime(key), "x-upsert": "false"})
-        r.raise_for_status()
+        self._post(key, data)
 
     def put_file(self, key: str, src: str | Path) -> None:
-        with open(src, "rb") as f:                       # envoyé en flux
-            r = self.http.post(self._obj(key), content=f, headers={"Content-Type": self._mime(key), "x-upsert": "false"})
-        r.raise_for_status()
-        os.remove(src)
+        try:
+            with open(src, "rb") as f:                   # envoyé en flux
+                self._post(key, f)
+        finally:
+            os.remove(src)
 
     def temp_path(self) -> Path:
         import tempfile

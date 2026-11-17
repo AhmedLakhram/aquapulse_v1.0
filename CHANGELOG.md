@@ -2,6 +2,13 @@
 
 ## v1.0 — en cours
 
+### 2026-11-17 — Première mise en ligne (Render + Supabase) et correction de l'envoi d'APK
+- **En ligne** : `https://ecoalert-tn.onrender.com` (Render, branche `phase5/mobile`, base et fichiers Supabase, e-mails par SMTP Gmail en attendant Brevo). `/api/health` et connexion de l'administrateur vérifiés.
+- **Envoi d'APK refusé (erreur 500)** : l'APK universel faisait 53,6 Mo et **Supabase gratuit limite les fichiers à 50 Mo**. Les APK sont maintenant construits par type de processeur (`--split-per-abi`) : 18,9 Mo pour `arm64-v8a` (versionCode 2001), signés avec la clé EcoAlert TN.
+- Un refus du stockage Supabase (taille, droits, service injoignable) donne maintenant un **message clair** (413 ou 502) au lieu d'une erreur 500 ; le fichier temporaire est toujours effacé. Nouveau test.
+- Le serveur accepte les nouvelles clés secrètes Supabase (`sb_secret_…`).
+- Tests : **155/155 sur SQLite (+1 ignoré : PostGIS)**.
+
 ### 2026-11-16 — Nouveau nom « EcoAlert TN », préparation de la mise en ligne, APK signé
 **Nom** : le site, l'application, les e-mails et la double authentification s'appellent maintenant **EcoAlert TN** (choix d'Ahmed). Les identifiants techniques gardent « aquapulse » (variables `AQUAPULSE_*`, dossiers, dépôt GitHub), pour ne rien casser. Traductions arabes mises à jour (le nom reste en lettres latines).
 

@@ -10,6 +10,7 @@ Lien : /api/beta/download/{version}?u={utilisateur}&e={expiration}&s={signature}
 Le lien peut servir plusieurs fois pendant sa courte durée (reprise d'un téléchargement interrompu).
 """
 import hashlib
+import logging
 import hmac
 import os
 import time
@@ -24,6 +25,7 @@ from .. import db, security, storage
 from ..deps import client_ip, current_user, require
 
 router = APIRouter()
+log = logging.getLogger("aquapulse.beta")
 admin_only = require("admin")
 LINK_TTL = int(os.environ.get("AQUAPULSE_BETA_LINK_TTL", "600"))           # 10 minutes
 APK_MAX = int(os.environ.get("AQUAPULSE_APK_MAX_MB", "100")) * 1024 * 1024
@@ -279,7 +281,11 @@ async def upload_release(request: Request, version_name: str = Query(min_length=
             raise HTTPException(422, "Fichier vide")
         _check_apk(tmp)
         key = storage.new_key("apk")
-        store.put_file(key, tmp)
+        try:
+            store.put_file(key, tmp)
+        except storage.StorageError as e:
+            log.warning("envoi d'APK refusé par le stockage : %s", e)
+            raise HTTPException(413 if e.too_large else 502, str(e)) from None
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)

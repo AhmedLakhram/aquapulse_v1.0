@@ -33,9 +33,11 @@ flutter run --dart-define=API_URL=https://api.exemple.tn   # autre serveur (HTTP
   publier une mise à jour que les téléphones accepteront.
 - Construire pour le serveur en ligne :
   ```powershell
-  flutter build apk --release --dart-define=API_URL=https://ecoalert-tn.onrender.com
+  flutter build apk --release --split-per-abi --dart-define=API_URL=https://ecoalert-tn.onrender.com
   ```
-  → `build/app/outputs/flutter-apk/app-release.apk`, à envoyer dans **Admin → Bêta Android**, puis publier.
+  Ajouter `--split-per-abi` : un APK par type de processeur (≈ 19 Mo au lieu de 54 Mo). **Supabase gratuit refuse
+  les fichiers de plus de 50 Mo.** Envoyer `app-arm64-v8a-release.apk` (presque tous les téléphones récents) dans
+  **Admin → Bêta Android**, avec le versionCode indiqué par Android (ex. 2001 = 2 × 1000 + 1), puis publier.
 - Chaque nouvelle version : augmenter `version:` dans `pubspec.yaml` (ex. `1.0.1+2` : le nombre après `+`
   est le versionCode, qui doit toujours augmenter).
 
