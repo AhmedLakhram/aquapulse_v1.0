@@ -2,6 +2,13 @@
 
 ## v1.0 — en cours
 
+### 2026-11-18 — Scénario de démonstration complet : trois défauts trouvés et corrigés
+Un scénario réel a été joué dans un vrai navigateur sur une copie locale du site (base vide, comptes et données fictifs) : inscription d'une citoyenne et d'un voisin, demandes de comptes STEG et SONEDE, validation par l'administrateur avec périmètre, deux signalements (électricité à Tunis, fuite d'eau à Ariana) avec GPS et photo, « Moi aussi », traitement par chaque agent dans son domaine (vérification, intervention, message public, photo de preuve, résolution avec compte rendu), notifications et suivi côté citoyenne, journal d'audit. Captures utilisées dans la présentation « EcoAlert TN - Démonstration détaillée ».
+- **Suivi après résolution** : une fois son incident résolu (donc retiré de la carte publique), la citoyenne ne pouvait plus ouvrir son suivi ni lire le compte rendu. La carte garde désormais les données de « mes signalements » pour ouvrir leur fiche.
+- **« Moi aussi »** : le bouton restait affiché après la confirmation, et l'auteur d'un signalement le voyait sur son propre incident. Il est maintenant remplacé par le suivi.
+- **Arabe** : « Nature » et « ≈ … km de rayon » n'étaient pas traduits dans la fiche d'un incident.
+- Tests serveur : **156/156 (+1 ignoré : PostGIS)**.
+
 ### 2026-11-17 — Première mise en ligne (Render + Supabase) et correction de l'envoi d'APK
 - **En ligne** : `https://ecoalert-tn.onrender.com` (Render, branche `phase5/mobile`, base et fichiers Supabase, e-mails par SMTP Gmail en attendant Brevo). `/api/health` et connexion de l'administrateur vérifiés.
 - **Envoi d'APK refusé (erreur 500)** : l'APK universel faisait 53,6 Mo et **Supabase gratuit limite les fichiers à 50 Mo**. Les APK sont maintenant construits par type de processeur (`--split-per-abi`) : 18,9 Mo pour `arm64-v8a` (versionCode 2001), signés avec la clé EcoAlert TN.

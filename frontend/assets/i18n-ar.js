@@ -833,7 +833,9 @@ text: {
 /* ---------- Administration : mot de passe provisoire ---------- */
 "Mot de passe provisoire": "كلمة مرور مؤقتة",
 "Mot de passe provisoire (affiché une seule fois) : copiez-le et transmettez-le à la personne.": "كلمة المرور المؤقتة (تُعرض مرة واحدة): انسخها وأرسلها إلى الشخص المعني.",
-"Mot de passe provisoire créé": "تم إنشاء كلمة مرور مؤقتة"
+"Mot de passe provisoire créé": "تم إنشاء كلمة مرور مؤقتة",
+/* ---------- Carte : fiche d'un incident (compléments) ---------- */
+"Nature": "النوع"
 },
 
 /* Phrases avec une partie variable */
@@ -858,7 +860,8 @@ patterns: [
   [/^(\d+) photos au maximum par incident$/, "$1 صورة كحد أقصى لكل حادث"],
   [/^Signalement enregistré, mais la photo n'a pas pu être envoyée : (.+)$/, "تم تسجيل البلاغ، لكن تعذّر إرسال الصورة: $1"],
   [/^La position indiquée se trouve dans le gouvernorat de (.+)$/, "الموقع المحدد يقع في ولاية $1"],
-  [/^Créer un mot de passe provisoire pour (.+) \? L'ancien ne marchera plus et ses sessions seront fermées\.$/, "إنشاء كلمة مرور مؤقتة لـ $1؟ لن تعمل كلمة المرور القديمة وسيتم إغلاق جلساته."]
+  [/^Créer un mot de passe provisoire pour (.+) \? L'ancien ne marchera plus et ses sessions seront fermées\.$/, "إنشاء كلمة مرور مؤقتة لـ $1؟ لن تعمل كلمة المرور القديمة وسيتم إغلاق جلساته."],
+  [/^≈ ([0-9.]+) km de rayon$/, "≈ $1 كم نصف قطر"]
 ],
 
 /* Remplacements à l'intérieur d'une phrase composée */

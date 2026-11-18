@@ -343,7 +343,7 @@ function layerBox() {
 }
 
 function focusInc(id) {
-  const i = incidents.find(x => x.id === id); if (!i) return;
+  const i = findInc(id); if (!i) return;
   map.flyTo([i.lat, i.lng], 12, {duration: .8}); openDetail(id); aside.classList.remove("open");
 }
 function wxBlock(g) {
@@ -360,8 +360,10 @@ function riskBlock(g, net) {
     ${r.factors.slice(0, 4).map(f => `<div class="fac"><span>${esc(f.detail)}</span><b>+${f.pts}</b></div>`).join("") || '<div class="fac"><span>Aucun facteur aggravant</span></div>'}
     <div class="hint">Indice expliqué, pas une probabilité. <a href="${APSite.href("/ia")}">Comment est-il calculé ?</a></div>`;
 }
+// Mes signalements résolus ou rejetés ne sont plus sur la carte publique : on garde leurs données pour le suivi
+const findInc = id => incidents.find(x => x.id === id) || MY_REPORT_DATA.get(id);
 function openDetail(id) {
-  const i = incidents.find(x => x.id === id); if (!i) return;
+  const i = findInc(id); if (!i) return;
   const d = document.getElementById("detail");
   d.dataset.id = id;
   d.innerHTML = `
@@ -390,7 +392,7 @@ function openDetail(id) {
   if (MY_REPORTS.has(i.id)) loadFollow(i.id);
 }
 /* Suivi de mes signalements : étapes et messages de l'organisme, réponse possible tant que l'incident est ouvert */
-let MY_REPORTS = new Set();
+let MY_REPORTS = new Set(), MY_REPORT_DATA = new Map();
 async function loadFollow(id) {
   let h, msgs, pics;
   try { [h, msgs, pics] = await Promise.all([AP.api(`/api/incidents/${id}/history`), AP.api(`/api/incidents/${id}/comments`),
@@ -425,13 +427,15 @@ function closeDetail() { detail.classList.remove("show"); delete detail.dataset.
 const OPEN_STATES = ["reported", "verifying", "accepted", "assigned", "in_progress"];
 function canConfirm(i) {
   const s = AP.session();
-  return online && s && s.user && s.user.role === "citizen" && i.src !== "ai" && OPEN_STATES.includes(i.state);
+  // pas pour un incident que je suis déjà (signalé ou confirmé par moi)
+  return online && s && s.user && s.user.role === "citizen" && i.src !== "ai" && OPEN_STATES.includes(i.state) && !MY_REPORTS.has(i.id);
 }
 async function confirmInc(id) {
   try {
     const r = await AP.api(`/api/incidents/${id}/confirm`, {method: "POST"});
     toast(r.already ? "Vous aviez déjà confirmé cet incident." : "Merci : votre confirmation a été ajoutée.");
-    APData.invalidate(); await loadData(true); openDetail(id); loadAccount();
+    MY_REPORTS.add(id);                       // l'incident devient « le mien » : suivi au lieu de « Moi aussi »
+    APData.invalidate(); await loadData(true); await loadAccount(); openDetail(id);
   } catch (e) {
     if (e.status === 401) { toast("Session expirée : reconnectez-vous."); setTimeout(() => location.href = APSite.href("/login?next=/carte"), 1200); }
     else toast(e.status === 429 ? "Trop de signalements envoyés. Réessayez plus tard." : e.message, true);
@@ -562,6 +566,7 @@ async function loadAccount() {
   try {
     const [n, r] = await Promise.all([AP.api("/api/me/notifications"), AP.api("/api/me/reports")]);
     MY_REPORTS = new Set(r.map(i => i.id));
+    MY_REPORT_DATA = new Map(r.map(i => [i.id, i]));
     const unread = n.filter(x => !x.read).length;
     nBadge.style.display = unread ? "inline" : "none"; nBadge.textContent = unread;
     notifList.innerHTML = (unread ? '<button class="btn line sm" style="margin-bottom:10px" onclick="readAll()">Tout marquer comme lu</button>' : "") +
@@ -573,7 +578,7 @@ async function loadAccount() {
       : "<div class=\"empty\">Vous n'avez encore rien signalé.</div>";
   } catch (e) {}
 }
-function openMine(id) { if (id && incidents.find(i => i.id === id)) focusInc(id); }
+function openMine(id) { if (id && findInc(id)) focusInc(id); }
 async function readAll() { try { await AP.api("/api/me/notifications/read", {method: "POST"}); loadAccount(); } catch (e) {} }
 
 const aside = document.getElementById("aside"), layers = document.getElementById("layers");
