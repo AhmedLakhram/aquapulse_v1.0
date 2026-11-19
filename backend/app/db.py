@@ -58,6 +58,8 @@ def engine() -> Engine:
             # « pooler » de Supabase (PgBouncer en mode transaction, port 6543)
             e = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5,
                               connect_args={"prepare_threshold": None} if "+psycopg" in url else {})
+        from .metrics import instrument_engine
+        instrument_engine(e)                    # durée de chaque requête SQL (page Green Impact)
         _engines[url] = e
     return _engines[url]
 

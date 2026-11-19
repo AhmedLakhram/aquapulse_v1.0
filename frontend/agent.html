@@ -51,6 +51,13 @@
 .pics img{display:block;width:100%;height:90px;object-fit:cover;background:#dfe7ef}
 .pics figcaption{padding:4px 6px;color:var(--muted)}
 .pics button{border:0;background:none;color:#b3261e;cursor:pointer;font-size:11.5px;padding:0}
+.ano{border:1px solid var(--line);border-inline-start:5px solid #f08a00;border-radius:10px;padding:10px 12px;margin-bottom:9px}
+.ano.high{border-inline-start-color:#d6342c}
+.ano h5{font-size:14px;color:var(--navy);margin:0 0 4px}
+.ano p{font-size:13px;margin:0 0 6px}
+.ano a{font-size:12.5px;margin-inline-end:8px;cursor:pointer;color:var(--teal-d,#08868b);text-decoration:underline}
+.nb{background:#d6342c;color:#fff;border-radius:10px;padding:0 7px;font-size:11.5px;margin-inline-start:4px}
+.rules li{font-size:12.5px;color:var(--muted);margin:4px 0 4px 18px}
 .pin{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:1000px){.cols{grid-template-columns:1fr}.listbox{max-height:340px}}
 </style>
@@ -84,9 +91,12 @@
           <button class="active" data-t="edit">Incident sélectionné</button>
           <button data-t="pub">Publier un incident</button>
           <button data-t="sch">Programmer une interruption</button>
+          <button data-t="ano">Anomalies <span id="anoN" class="nb" style="display:none"></span></button>
         </div>
 
         <div class="tp active" id="t-edit"><div class="empty">Sélectionnez un incident dans la liste ou sur la carte.</div></div>
+
+        <div class="tp" id="t-ano"><div class="empty">Chargement…</div></div>
 
         <div class="tp" id="t-pub">
           <p class="hint">Cliquez sur la carte pour placer l'incident (ou renseignez le gouvernorat). Il sera publié comme information officielle.</p>
@@ -195,6 +205,7 @@ async function load() {
   try { ALL = await AP.api('/api/agent/incidents'); }
   catch (e) { if (e.status === 401 || e.status === 403) return AP.logout(); toast(e.message, true); return; }
   renderKpis(); renderChips(); renderList(); renderMarkers();
+  loadAnomalies();
   if (SEL) {
     const cur = ALL.find(i => i.id === SEL);
     if (!cur) { SEL = null; renderEditor(); }
@@ -230,6 +241,23 @@ function renderList() {
       <span class="tag t-${i.src}">${SRC[i.src]}</span>
       <span class="tag" style="background:${LEVEL[i.level][1]}">${LEVEL[i.level][0]}</span>
     </div>`).join('') : '<div class="empty">Rien dans cette catégorie.</div>';
+}
+
+/* ---------- Anomalies (règles simples et expliquées, phase 7) ---------- */
+const ANO = {surge: 'Hausse inhabituelle', repeat: 'Pannes répétées', cluster: 'Regroupement de signalements', rejections: 'Taux de rejet élevé'};
+async function loadAnomalies() {
+  let r;
+  try { r = await AP.api('/api/agent/anomalies'); } catch (e) { $('t-ano').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const n = r.anomalies.length;
+  $('anoN').textContent = n; $('anoN').style.display = n ? '' : 'none';
+  const wait = r.surge_ready ? '' : `<p class="hint"><span>Règle « Hausse inhabituelle » en attente : il faut au moins 4 semaines d'historique.</span> <span>Historique actuel :</span> <b>${r.history_days}</b> <span>jours</span></p>`;
+  const cards = n ? r.anomalies.map(a => `
+    <div class="ano ${a.severity}">
+      <h5><span>${ANO[a.type]}</span> · <span>${NETN[a.net]}</span></h5>
+      <p>${esc(a.explanation)}</p>
+      <div>${a.incident_ids.slice(0, 12).map(id => ALL.some(x => x.id === id) ? `<a onclick="select(${id})">#${id}</a>` : `<span class="hint">#${id}</span>`).join('')}</div>
+    </div>`).join('') : '<div class="empty">Aucune anomalie détectée dans votre périmètre.</div>';
+  $('t-ano').innerHTML = wait + cards + `<details class="mt"><summary class="hint">Règles de détection</summary><ul class="rules">${r.rules.map(x => `<li><b>${esc(x.title)}</b> <span>${esc(x.rule)}</span></li>`).join('')}</ul></details>`;
 }
 
 /* ---------- Carte ---------- */

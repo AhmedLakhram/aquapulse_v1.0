@@ -5,11 +5,11 @@ const APSite = (() => {
   const FILE = location.protocol === "file:";
   // Hors serveur (fichier ouvert directement), les liens pointent vers les fichiers .html
   const ROUTES = {"/": "index.html", "/carte": "carte.html", "/electricite": "electricite.html", "/eau": "eau.html",
-    "/ia": "ia.html", "/interruptions": "interruptions.html", "/a-propos": "apropos.html", "/login": "login.html"};
+    "/ia": "ia.html", "/interruptions": "interruptions.html", "/a-propos": "apropos.html", "/login": "login.html", "/green-impact": "green.html"};
   const href = p => { if (!FILE) return p; const [path, qs] = p.split("?"); return (ROUTES[path] || path.slice(1)) + (qs ? "?" + qs : ""); };
 
   const NAV = [["accueil", "/", "Accueil"], ["carte", "/carte", "Carte nationale"], ["elec", "/electricite", "Électricité & STEG"],
-    ["water", "/eau", "Eau & SONEDE"], ["ia", "/ia", "EcoAlert AI"], ["sched", "/interruptions", "Interruptions"], ["about", "/a-propos", "À propos"]];
+    ["water", "/eau", "Eau & SONEDE"], ["ia", "/ia", "EcoAlert AI"], ["sched", "/interruptions", "Interruptions"], ["green", "/green-impact", "Green Impact"], ["about", "/a-propos", "À propos"]];
 
   const LOGO = `<svg viewBox="-20 -20 40 40" aria-hidden="true"><rect x="-20" y="-20" width="40" height="40" rx="9" fill="#e70013"/><circle r="15" fill="#fff"/><path d="M9.09 -6.62A11.25 11.25 0 1 0 9.09 6.62A9.0 9.0 0 1 1 9.09 -6.62ZM-3.75 0.00 L0.91 -1.52 L0.91 -6.42 L3.80 -2.45 L8.46 -3.97 L5.58 -0.00 L8.46 3.97 L3.80 2.45 L0.91 6.42 L0.91 1.52Z" fill="#e70013"/></svg>`;   // drapeau tunisien (loi organique 99-56)
 
@@ -62,7 +62,7 @@ const APSite = (() => {
   <div class="cols">
     <div><a class="logo" href="${href("/")}">${LOGO}<span>Eco<em>Alert</em> TN</span></a>
       <p>Plateforme de suivi en temps réel des coupures d'électricité et d'eau en Tunisie, entre citoyens, agents STEG et SONEDE.</p></div>
-    <div><h4>Suivre</h4><a href="${href("/carte")}">Carte nationale</a><a href="${href("/interruptions")}">Interruptions programmées</a><a href="${href("/ia")}">Prévisions EcoAlert AI</a></div>
+    <div><h4>Suivre</h4><a href="${href("/carte")}">Carte nationale</a><a href="${href("/interruptions")}">Interruptions programmées</a><a href="${href("/ia")}">Prévisions EcoAlert AI</a><a href="${href("/green-impact")}">Green Impact</a></div>
     <div><h4>Réseaux</h4><a href="${href("/electricite")}">Électricité & STEG</a><a href="${href("/eau")}">Eau & SONEDE</a><a href="${href("/carte?report=1")}">Signaler un incident</a></div>
     <div><h4>Comptes</h4><a href="${href("/login?tab=citizen")}">Créer un compte citoyen</a><a href="${href("/login?tab=agent")}">Demande de compte agent</a><a href="${href("/login")}">Connexion</a><a href="${href("/a-propos")}">À propos</a><a href="${href("/mobile-app")}">Application Android</a></div>
   </div>

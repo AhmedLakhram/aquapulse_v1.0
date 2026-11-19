@@ -7,10 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, settings
+from . import db, metrics, settings
 from .realtime import hub
 from .security import read_token_claims
-from .routers import admin, agent, attachments, auth, beta, operations, public
+from .routers import admin, agent, attachments, auth, beta, green, operations, public
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -35,12 +35,22 @@ if settings.cors_origins():
     )
 
 
+# Compression gzip puis mesure des octets réellement envoyés (le dernier ajouté enveloppe les autres)
+app.add_middleware(metrics.SelectiveGZip)
+app.add_middleware(metrics.MetricsMiddleware)
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     resp.headers["X-Frame-Options"] = "DENY"
+    # Pages et fichiers du site : le navigateur garde sa copie mais redemande toujours si elle a changé
+    # (réponse « 304 Non modifié » sans contenu). Sans cette règle, il pouvait garder un ancien script après
+    # une mise à jour.
+    if "cache-control" not in resp.headers and not request.url.path.startswith(("/api/", "/ws")):
+        resp.headers["Cache-Control"] = "no-cache"
     return resp
 
 
@@ -51,6 +61,7 @@ app.include_router(operations.router)
 app.include_router(attachments.router)
 app.include_router(beta.router)
 app.include_router(admin.router)
+app.include_router(green.router)
 
 
 def _ws_authenticate(token: str):
@@ -110,6 +121,7 @@ app.add_api_route("/login", _page("login.html"), include_in_schema=False)
 app.add_api_route("/agent", _page("agent.html"), include_in_schema=False)
 app.add_api_route("/admin", _page("admin.html"), include_in_schema=False)
 app.add_api_route("/mobile-app", _page("mobile-app.html"), include_in_schema=False)
+app.add_api_route("/green-impact", _page("green.html"), include_in_schema=False)
 
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")

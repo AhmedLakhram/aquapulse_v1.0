@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green Impact — EcoAlert TN</title>
+<link rel="icon" href="/static/assets/img/logo-tn.svg" type="image/svg+xml">
+<script src="/static/assets/i18n.js"></script>
+<link rel="stylesheet" href="/static/assets/site.css">
+<script src="/static/assets/common.js"></script>
+<script src="/static/assets/data.js"></script>
+<script src="/static/assets/site.js"></script>
+<style>
+.period{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.period button{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:999px;padding:7px 15px;font:inherit;font-weight:700;cursor:pointer}
+.period button.on{background:#fff;color:var(--navy)}
+.kpis .grid .kpi small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}
+.nm{background:#f3f6f9;border:1px dashed #b9c6d3;border-radius:12px;padding:12px 16px;color:var(--muted);font-size:14px;margin-top:14px}
+.nm b{color:var(--navy)}
+.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+.fig{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig b{display:block;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums}
+.fig span{font-size:13px;color:var(--muted);font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:18px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.bars .w{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%}
+.bars i{flex:1;border-radius:4px 4px 0 0;min-height:2px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.method li{margin:8px 0 8px 20px;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:900px){.figs{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<script>APSite.header('green')</script>
+<div class="page">
+<section class="hero sm"><div class="orb" style="width:520px;height:520px;right:-120px;top:-160px"></div><div class="wrap">
+  <div class="crumbs"><a href="/">Accueil</a> › Green Impact</div>
+  <span class="eyebrow" style="color:#7fe7ea">Mesures réelles uniquement</span>
+  <h1>Green <em>Impact</em></h1>
+  <p class="lead">Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité, et sobriété du site lui-même. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.</p>
+  <div class="period" role="group" aria-label="Période">
+    <button data-d="30" onclick="setDays(30)">30 jours</button>
+    <button data-d="90" class="on" onclick="setDays(90)">90 jours</button>
+    <button data-d="365" onclick="setDays(365)">12 mois</button>
+  </div>
+</div><svg class="waves" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C240 120 480 20 720 60 C960 100 1200 30 1440 70 V120 H0Z" fill="#f5f8fb"/></svg></section>
+
+<section class="kpis"><div class="wrap"><div class="grid" id="kpis">
+  <div class="skel" style="height:110px"></div><div class="skel" style="height:110px"></div><div class="skel" style="height:110px"></div><div class="skel" style="height:110px"></div>
+</div></div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow">Eau · SONEDE</span><h2 class="t">Fuites et coupures d'eau</h2>
+  <div class="figs" id="wFigs"></div>
+  <div class="nm" id="wNm"></div>
+  <div id="wBars"></div>
+  <div class="tbl-wrap mt"><table class="tbl" id="wGov"></table></div>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+  <span class="eyebrow">Électricité · STEG</span><h2 class="t">Coupures d'électricité</h2>
+  <div class="figs" id="eFigs"></div>
+  <div class="nm" id="eNm"></div>
+  <div id="eBars"></div>
+  <div class="tbl-wrap mt"><table class="tbl" id="eGov"></table></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <span class="eyebrow">Sobriété numérique</span><h2 class="t">Le poids réel du site</h2>
+  <p class="disclaim">Taille des fichiers réellement servis par EcoAlert TN, avant et après compression. Les bibliothèques chargées depuis un CDN (carte Leaflet) ne sont pas comptées : elles sont listées à part.</p>
+  <div class="tbl-wrap mt"><table class="tbl" id="pages"></table></div>
+  <div class="figs" id="dFigs"></div>
+  <p class="src-note" id="since"></p>
+</div></section>
+
+<section class="sec alt"><div class="wrap">
+  <span class="eyebrow">Méthode</span><h2 class="t">Comment ces chiffres sont calculés</h2>
+  <ul class="method">
+    <li>Incidents : ceux enregistrés sur EcoAlert TN pendant la période, signalements citoyens et publications des agents. Les prévisions EcoAlert AI et les signalements rejetés (doublons, faux signalements) ne sont pas comptés.</li>
+    <li>Durée de réparation : de la création de l'incident à son passage à « Résolu » dans l'historique. Les incidents résolus sans historique (importés de l'ancienne version) n'ont pas de durée.</li>
+    <li>Médiane : la moitié des réparations ont pris moins de temps. 90e centile : 9 réparations sur 10 ont pris moins de temps.</li>
+    <li>Volume d'eau économisé et consommation d'électricité : non calculés, car aucun débit ni compteur n'est relié à la plateforme. Un chiffre serait une supposition.</li>
+    <li>Mesures du serveur : comptées depuis son dernier démarrage (il redémarre après une mise à jour ou une mise en veille). « Non modifié » : le navigateur avait déjà le fichier, rien n'a été renvoyé.</li>
+    <li>Photos : réencodées en WebP à l'envoi, métadonnées EXIF et position GPS retirées.</li>
+  </ul>
+</div></section>
+</div>
+<script>APSite.footer()</script>
+<script>
+const nf = (x, d = 0) => x == null ? "—" : Number(x).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR", {maximumFractionDigits: d, minimumFractionDigits: d});
+const kb = b => b == null ? "—" : b >= 1048576 ? `${nf(b / 1048576, 1)} Mo` : `${nf(b / 1024, 1)} Ko`;
+const pct = x => x == null ? "—" : `${nf(x * 100)} %`;
+const hours = h => h == null ? "—" : h < 48 ? `${nf(h, 1)} h` : `${nf(h / 24, 1)} j`;
+const esc = AP.esc;
+let DAYS = 90;
+
+function setDays(d) {
+  DAYS = d;
+  document.querySelectorAll(".period button").forEach(b => b.classList.toggle("on", +b.dataset.d === d));
+  load();
+}
+
+function figs(n) {
+  return `
+    <div class="fig"><b class="num">${nf(n.incidents)}</b><span>Incidents</span></div>
+    <div class="fig"><b class="num">${nf(n.resolved)}</b><span>Résolus</span></div>
+    <div class="fig"><b class="num">${pct(n.resolution_rate)}</b><span>Taux de résolution</span></div>
+    <div class="fig"><b class="num">${hours(n.repair_hours.median)}</b><span>Durée médiane de réparation</span></div>`;
+}
+
+function bars(n, color) {
+  const max = Math.max(1, ...n.weekly.map(w => Math.max(w.created, w.resolved)));
+  return `<div class="bars" role="img" aria-label="Incidents créés et résolus par semaine">${n.weekly.map(w =>
+    `<div class="w" title="${new Date(w.start).toLocaleDateString()}"><i style="height:${w.created / max * 100}%;background:${color}"></i><i style="height:${w.resolved / max * 100}%;background:var(--ok)"></i></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:${color}"></i>Créés par semaine</span><span><i style="background:var(--ok)"></i>Résolus par semaine</span></div>`;
+}
+
+function govTable(n) {
+  if (!n.by_gov.length) return `<tbody><tr><td>Aucun incident sur la période.</td></tr></tbody>`;
+  return `<thead><tr><th>Gouvernorat</th><th>Incidents</th><th>Résolus</th><th>Ouverts</th></tr></thead><tbody>${n.by_gov.map(g =>
+    `<tr><td>${esc(g.gov)}</td><td class="num">${nf(g.total)}</td><td class="num">${nf(g.resolved)}</td><td class="num">${nf(g.open)}</td></tr>`).join("")}</tbody>`;
+}
+
+async function load() {
+  let d;
+  try { d = await AP.api(`/api/green?days=${DAYS}`, {auth: false}); }
+  catch (e) { AP.toast(e.message, true); return; }
+  const w = d.water, e = d.elec;
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi water"><b class="num">${nf(w.leaks.reported)}</b><span>Fuites d'eau signalées</span></div>
+    <div class="kpi water"><b class="num">${nf(w.leaks.resolved)}</b><span>Fuites réparées</span></div>
+    <div class="kpi elec"><b class="num">${nf(e.resolved)}</b><span>Coupures d'électricité résolues</span></div>
+    <div class="kpi"><b class="num">${nf(w.citizen_reports + e.citizen_reports)}</b><span>Signalements citoyens</span></div>`;
+  document.getElementById("wFigs").innerHTML = figs(w);
+  document.getElementById("eFigs").innerHTML = figs(e);
+  document.getElementById("wNm").innerHTML = `<b>Volume d'eau économisé :</b> <span>${esc(w.water_saved_note)}</span>
+    <br><b>90e centile de réparation :</b> <span class="num">${hours(w.repair_hours.p90)}</span> · <b>Réparations chronométrées :</b> <span class="num">${nf(w.repair_hours.samples)}</span>`;
+  document.getElementById("eNm").innerHTML = `<b>Consommation d'électricité :</b> <span>${esc(e.consumption_note)}</span>
+    <br><b>90e centile de réparation :</b> <span class="num">${hours(e.repair_hours.p90)}</span> · <b>Réparations chronométrées :</b> <span class="num">${nf(e.repair_hours.samples)}</span>`;
+  document.getElementById("wBars").innerHTML = bars(w, "var(--water)");
+  document.getElementById("eBars").innerHTML = bars(e, "var(--elec)");
+  document.getElementById("wGov").innerHTML = govTable(w);
+  document.getElementById("eGov").innerHTML = govTable(e);
+
+  const dg = d.digital, s = dg.server;
+  document.getElementById("pages").innerHTML = `<thead><tr><th>Page</th><th>Fichiers</th><th>Poids brut</th><th>Poids compressé</th><th>Bibliothèques externes</th></tr></thead><tbody>${dg.pages.map(p =>
+    `<tr><td translate="no">${esc(p.route)}</td><td class="num">${nf(p.files)}</td><td class="num">${kb(p.bytes)}</td><td class="num"><b>${kb(p.gzip_bytes)}</b></td><td translate="no">${esc(p.external.join(", ") || "—")}</td></tr>`).join("")}</tbody>`;
+  document.getElementById("dFigs").innerHTML = `
+    <div class="fig"><b class="num">${nf(s.http.requests)}</b><span>Requêtes à l'API</span></div>
+    <div class="fig"><b class="num">${s.http.p50_ms == null ? "—" : nf(s.http.p50_ms, 1) + " ms"}</b><span>Temps de réponse médian</span></div>
+    <div class="fig"><b class="num">${pct(s.static.cache_rate)}</b><span>Fichiers « non modifié » (cache)</span></div>
+    <div class="fig"><b class="num">${s.sql.avg_ms == null ? "—" : nf(s.sql.avg_ms, 2) + " ms"}</b><span>Durée moyenne d'une requête SQL</span></div>
+    <div class="fig"><b class="num">${kb(s.http.bytes + s.static.bytes)}</b><span>Données envoyées</span></div>
+    <div class="fig"><b class="num">${nf(dg.photos.count)}</b><span>Photos stockées</span></div>
+    <div class="fig"><b class="num">${kb(dg.photos.avg_bytes)}</b><span>Taille moyenne d'une photo (WebP)</span></div>
+    <div class="fig"><b class="num">${s.process.memory_mb == null ? "—" : nf(s.process.memory_mb) + " Mo"}</b><span>Mémoire du serveur</span></div>`;
+  document.getElementById("since").innerHTML = `<span>Mesures du serveur depuis son dernier démarrage :</span> <span class="num">${new Date(s.since).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR")}</span>`;
+}
+load();
+APData.load().then(d => APSite.live(d.online));
+</script>
+</body>
+</html>
