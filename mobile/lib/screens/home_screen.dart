@@ -11,6 +11,8 @@ import 'list_screen.dart';
 import 'map_screen.dart';
 import 'mine_screen.dart';
 import 'report_screen.dart';
+import 'account_screens.dart';
+import 'info_screens.dart';
 
 /// Écran principal : carte, liste, mes signalements, compte. Données partagées entre les onglets
 /// et rechargées en direct (WebSocket) à chaque événement du serveur.
@@ -153,7 +155,16 @@ class AccountTab extends StatelessWidget {
           ListTile(dense: true, title: Text(tr('perimeter')), subtitle: Text(u.govs.isEmpty ? tr('all_tunisia') : u.govs.join(', '))),
         ] else
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(tr('account_role_citizen'))),
-        const Divider(height: 32),
+        if (u.isStaff)
+          ListTile(
+            key: const Key('mfa'),
+            leading: const Icon(Icons.security),
+            title: Text(tr('mfa_title')),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MfaScreen())),
+          ),
+        const Divider(height: 24),
+        const InfoMenu(),
+        const Divider(height: 24),
         ListTile(
           leading: const Icon(Icons.translate),
           title: Text(tr('language')),

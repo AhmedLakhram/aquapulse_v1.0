@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:aquapulse_tn/api.dart';
 import 'package:aquapulse_tn/i18n.dart';
 import 'package:aquapulse_tn/models.dart';
+import 'package:aquapulse_tn/risk.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -171,5 +172,26 @@ void main() {
     expect(ago(before(const Duration(minutes: 5)), now), 'il y a 5 min');
     expect(ago(before(const Duration(hours: 3)), now), 'il y a 3 h');
     expect(ago(before(const Duration(days: 4)), now), 'il y a 4 j');
+  });
+
+  test("indice de risque : mêmes règles que le site (chaleur, rafales, incidents) et aucune météo inventée", () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    Incident inc(int id, String src, Duration age) => Incident.fromJson({
+          ..._incident(id, src: src), 't': now.subtract(age).millisecondsSinceEpoch, 'state': 'reported'});
+    final incidents = [inc(1, 'citizen', const Duration(hours: 1)), inc(2, 'official', const Duration(hours: 30))];
+    const hot = Weather(tmax: 41, tmin: 25, gust: 60, rain: 0, code: 0);
+    final r = assess('Tunis', 'elec', hot, incidents, now: now);
+    // 5 + 35 (forte chaleur) + 18 (rafales fortes) + 16 (2 incidents actifs) + 4 (1 signalement < 6 h)
+    expect(r.score, 78);
+    expect(r.level, 'high');
+    expect(r.factors.first.pts, 35);
+    final noWx = assess('Tunis', 'elec', null, incidents, now: now);
+    expect(noWx.score, 25);                                   // seulement le terrain : aucune météo supposée
+    expect(assess('Sfax', 'water', null, incidents, now: now).score, 5);
+  });
+
+  test('Open-Meteo injoignable : pas de météo (null), jamais de valeurs simulées', () async {
+    final wx = await fetchWeather([const Gov('Tunis', 36.8, 10.18)], client: MockClient((r) async => http.Response('', 503)));
+    expect(wx, isNull);
   });
 }

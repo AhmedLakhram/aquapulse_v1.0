@@ -2,6 +2,36 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Application 1.0.3 : toutes les fonctions du site
+À la demande d'Ahmed, l'application reprend les fonctions du site.
+
+**Pour tous** (onglet Compte, rubrique « Informations ») :
+- **interruptions programmées**, en liste ou sur carte, avec filtres par réseau et par gouvernorat ;
+- pages **Électricité & STEG** et **Eau & SONEDE** : chiffres, incidents prioritaires, coupures programmées, incidents par gouvernorat, risque du jour, conseils ;
+- **EcoAlert AI** : indice de risque par gouvernorat, facteur par facteur, et météo du jour. Mêmes règles que `ai.js`. Si Open-Meteo ne répond pas, l'application **n'invente pas de météo** (le site affiche une météo « simulée ») : l'indice ne compte alors que les incidents ;
+- **Green Impact** et **À propos** (natures d'information, rôles, questions fréquentes, limites, attribution OpenStreetMap).
+
+**Connexion** : « Demande de compte agent » (STEG ou SONEDE, avec matricule).
+
+**Agents** :
+- onglet **Carte**, avec les positions exactes du périmètre ;
+- **recherche** dans la liste ;
+- bouton « + » pour **publier un incident officiel** ou **programmer une interruption** (GPS ou point sur la carte) ;
+- **modification de l'incident** : délai annoncé, niveau, description, confirmation d'un signalement citoyen ;
+- **mise à jour de l'intervention** : équipe, nouvelle équipe, responsable, travaux, fin prévue ;
+- **suppression d'une photo** (appui long) ;
+- **double authentification** (activation et désactivation).
+
+**Administrateur** — onglet Admin :
+- statistiques ;
+- comptes : validation avec choix du périmètre, refus, suspension, réactivation, modification du périmètre, retrait de la double authentification, mot de passe provisoire ;
+- journal d'audit ;
+- bêta : versions (publier ou retirer), testeurs, retours.
+
+L'envoi d'un fichier APK reste sur le site, depuis un ordinateur.
+
+Tests : application **19/19** (5 nouveaux : indice de risque, météo indisponible, demande de compte agent, validation d'un agent, Green Impact), `flutter analyze` sans remarque. Serveur inchangé.
+
 ### 2026-11-19 — Dates en arabe et page des interruptions
 - **Dates et heures en arabe** : elles restaient en français sur le site en arabe (interruptions programmées, heure « données en direct », dates des listes). En cause, le test `window.APi18n` : la variable est déclarée avec `const`, donc absente de `window`. Il est remplacé par `typeof APi18n`.
 - **Page des interruptions** : « 1 interruption » et le bouton « Carte » sont maintenant traduits.

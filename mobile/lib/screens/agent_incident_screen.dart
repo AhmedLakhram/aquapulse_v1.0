@@ -11,6 +11,7 @@ import '../config.dart';
 import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'agent_forms.dart' show pickDateTime;
 import 'incident_sheet.dart' show formatDate;
 
 const _noteRequired = {'rejected', 'resolved'};
@@ -134,44 +135,79 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
     await _run(() async => inc = await api.transition(inc.id, to, note.text.trim()), tr('state_changed'));
   }
 
-  Future<void> _newIntervention() async {
-    List<dynamic> teams;
+  /// Création ou mise à jour d'une intervention : équipe (ou nouvelle équipe), responsable, travaux, fin prévue.
+  Future<void> _interventionDialog([Map? existing]) async {
+    final org = inc.net == 'elec' ? 'steg' : 'sonede';
+    List<dynamic> teams, mates;
     try {
-      teams = await api.teams();
+      teams = (await api.teams()).where((t) => t['org'] == org).toList();
+      mates = await api.colleagues(inc.net);
     } on ApiError catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
       return;
     }
-    teams = teams.where((t) => t['org'] == (inc.net == 'elec' ? 'steg' : 'sonede')).toList();
     if (!mounted) return;
-    if (teams.isEmpty) return showMessage(context, tr('no_team'), error: true);
-    int teamId = teams.first['id'] as int;
-    DateTime? eta;
-    final desc = TextEditingController();
+    int? teamId = existing?['team_id'] as int? ?? (teams.isEmpty ? null : teams.first['id'] as int);
+    int? leadId = existing != null ? existing['lead_id'] as int? : api.user!.id;
+    DateTime? eta = existing?['eta_at'] == null ? null : DateTime.fromMillisecondsSinceEpoch(existing!['eta_at'] as int);
+    final desc = TextEditingController(text: (existing?['description'] ?? '') as String);
+    final newTeam = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(tr('create_intervention')),
+          title: Text(tr(existing == null ? 'create_intervention' : 'update_intervention')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              DropdownButtonFormField<int>(
-                initialValue: teamId,
-                decoration: InputDecoration(labelText: tr('team')),
-                items: [for (final t in teams) DropdownMenuItem(value: t['id'] as int, child: Text('${t['name']}'))],
-                onChanged: (v) => set(() => teamId = v ?? teamId),
+              if (teams.isEmpty) Text(tr('no_team_yet'), style: const TextStyle(color: Brand.muted)),
+              if (teams.isNotEmpty)
+                DropdownButtonFormField<int>(
+                  key: ValueKey(teams.length),
+                  initialValue: teamId,
+                  decoration: InputDecoration(labelText: tr('team')),
+                  items: [for (final t in teams) DropdownMenuItem(value: t['id'] as int, child: Text('${t['name']}'))],
+                  onChanged: (v) => set(() => teamId = v ?? teamId),
+                ),
+              Row(children: [
+                Expanded(child: TextField(controller: newTeam, maxLength: 80, decoration: InputDecoration(labelText: tr('new_team')))),
+                IconButton(
+                  tooltip: tr('add'),
+                  icon: const Icon(Icons.group_add),
+                  onPressed: () async {
+                    final name = newTeam.text.trim();
+                    if (name.length < 2) return;
+                    try {
+                      await api.createTeam(name, org: api.user!.role == 'admin' ? org : null);
+                      final t = (await api.teams()).where((x) => x['org'] == org).toList();
+                      set(() {
+                        teams = t;
+                        teamId = t.firstWhere((x) => x['name'] == name, orElse: () => t.first)['id'] as int;
+                        newTeam.clear();
+                      });
+                    } on ApiError catch (e) {
+                      if (ctx.mounted) showMessage(ctx, e.message, error: true);
+                    }
+                  },
+                ),
+              ]),
+              DropdownButtonFormField<int?>(
+                initialValue: mates.any((m) => m['id'] == leadId) ? leadId : null,
+                decoration: InputDecoration(labelText: tr('lead')),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('—')),
+                  for (final m in mates)
+                    DropdownMenuItem<int?>(value: m['id'] as int, child: Text('${m['name']}${m['matricule'] != null ? ' · ${m['matricule']}' : ''}')),
+                ],
+                onChanged: (v) => set(() => leadId = v),
               ),
               const SizedBox(height: 12),
-              TextField(controller: desc, maxLines: 3, maxLength: 1000, decoration: InputDecoration(labelText: tr('description'))),
+              TextField(controller: desc, maxLines: 3, maxLength: 1000, decoration: InputDecoration(labelText: tr('works_planned'))),
               OutlinedButton.icon(
                 icon: const Icon(Icons.event),
                 label: Text(eta == null ? tr('planned_end') : formatDate(eta!.millisecondsSinceEpoch)),
                 onPressed: () async {
-                  final now = DateTime.now();
-                  final d = await showDatePicker(context: ctx, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
-                  if (d == null || !ctx.mounted) return;
-                  final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 2))));
-                  set(() => eta = DateTime(d.year, d.month, d.day, t?.hour ?? 18, t?.minute ?? 0));
+                  final d = await pickDateTime(ctx, initial: eta);
+                  if (d != null) set(() => eta = d);
                 },
               ),
             ]),
@@ -179,6 +215,7 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('cancel'))),
             FilledButton(
+              key: const Key('iv_ok'),
               style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(tr('confirm')),
@@ -188,7 +225,81 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
       ),
     );
     if (ok != true) return;
-    await _run(() => api.createIntervention(inc.id, teamId, desc.text.trim(), eta?.millisecondsSinceEpoch), tr('intervention_created'));
+    if (teamId == null) {
+      if (mounted) showMessage(context, tr('no_team'), error: true);
+      return;
+    }
+    final body = <String, dynamic>{'team_id': teamId, 'lead_id': leadId, 'description': desc.text.trim(), 'eta_at': eta?.millisecondsSinceEpoch};
+    if (existing == null) {
+      await _run(() => api.createInterventionFull(inc.id, body), tr('intervention_created'));
+    } else {
+      await _run(() => api.updateIntervention(existing['id'] as int, body), tr('intervention_updated'));
+    }
+  }
+
+  /// Champs descriptifs : délai annoncé, niveau, description ; confirmation d'un signalement citoyen.
+  Future<void> _editIncident() async {
+    final eta = TextEditingController(text: inc.eta), desc = TextEditingController(text: inc.desc);
+    String level = inc.level;
+    bool confirm = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(tr('edit_incident')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(key: const Key('edit_eta'), controller: eta, maxLength: 120, decoration: InputDecoration(labelText: tr('eta'), hintText: tr('eta_hint'))),
+              DropdownButtonFormField<String>(
+                initialValue: level,
+                decoration: InputDecoration(labelText: tr('level')),
+                items: [for (final l in ['low', 'mid', 'high']) DropdownMenuItem(value: l, child: Text(tr('level_$l')))],
+                onChanged: (v) => set(() => level = v ?? level),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: desc, maxLines: 3, maxLength: 500, decoration: InputDecoration(labelText: tr('description'))),
+              if (inc.src == 'citizen')
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: confirm,
+                  title: Text(tr('confirm_report')),
+                  subtitle: Text(tr('confirm_report_help')),
+                  onChanged: (v) => set(() => confirm = v ?? false),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('cancel'))),
+            FilledButton(
+              key: const Key('edit_ok'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('confirm')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final changes = <String, dynamic>{
+      if (eta.text.trim().isNotEmpty && eta.text.trim() != inc.eta) 'eta': eta.text.trim(),
+      if (level != inc.level) 'level': level,
+      if (desc.text.trim() != inc.desc) 'description': desc.text.trim(),
+      if (confirm) 'src': 'confirmed',
+    };
+    if (changes.isEmpty) return;
+    await _run(() async => inc = await api.patchIncident(inc.id, changes), tr('saved'));
+  }
+
+  Future<void> _deletePhoto(Map p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(content: Text(tr('delete_photo_confirm')), actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('confirm'))),
+      ]),
+    );
+    if (ok == true) await _run(() => api.deletePhoto(p['id'] as int), tr('photo_deleted'));
   }
 
   Future<void> _send() async {
@@ -237,9 +348,15 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
           ]),
           const SizedBox(height: 10),
           _row(tr('position'), '${inc.delegation ?? inc.place}, ${inc.gov}'),
+          if (inc.eta.isNotEmpty) _row(tr('eta'), inc.eta),
           if (inc.src == 'citizen' || inc.src == 'confirmed') _row(tr('people'), '${inc.users}'),
           _row(tr('published'), formatDate(inc.createdAt)),
           if (inc.etaAt != null) _row(tr('eta_at'), formatDate(inc.etaAt!)),
+          if (inc.src != 'ai')
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(key: const Key('edit_incident'), onPressed: busy ? null : _editIncident, icon: const Icon(Icons.edit_note), label: Text(tr('edit_incident'))),
+            ),
           if (inc.desc.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: 8),
@@ -298,6 +415,16 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
                   if (v['eta_at'] != null) Text('${tr('eta_at')} : ${formatDate(v['eta_at'] as int)}'),
                   if ((v['description'] ?? '').toString().isNotEmpty) Text('${v['description']}'),
                   if (v['report'] != null) Text('${tr('report_text')} : ${v['report']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                  if (v['status'] == 'planned' || v['status'] == 'in_progress')
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        key: const Key('edit_intervention'),
+                        onPressed: busy ? null : () => _interventionDialog(v as Map),
+                        icon: const Icon(Icons.edit),
+                        label: Text(tr('update_intervention')),
+                      ),
+                    ),
                 ]),
               ),
             ),
@@ -306,7 +433,7 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: OutlinedButton.icon(
                 key: const Key('new_intervention'),
-                onPressed: busy ? null : _newIntervention,
+                onPressed: busy ? null : () => _interventionDialog(),
                 icon: const Icon(Icons.engineering),
                 label: Text(tr('create_intervention')),
               ),
@@ -344,7 +471,10 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final p in photos)
               if (_bytes[p['url']] != null)
-                ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(_bytes[p['url']]!, width: 100, height: 76, fit: BoxFit.cover)),
+                GestureDetector(
+                  onLongPress: () => _deletePhoto(p as Map),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(_bytes[p['url']]!, width: 100, height: 76, fit: BoxFit.cover)),
+                ),
           ]),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

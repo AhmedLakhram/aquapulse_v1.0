@@ -122,6 +122,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('agent_inc_41')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('go_resolved')), 200);
     await tester.tap(find.byKey(const Key('go_resolved')));
     await tester.pumpAndSettle();
     final ok = find.byKey(const Key('transition_ok'));
@@ -132,6 +133,115 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, {'to': 'resolved', 'note': 'Câble remplacé'});
     expect(find.text('État mis à jour'), findsOneWidget);
+    Live.enabled = true;
+  });
+
+  testWidgets("demande de compte agent depuis l'écran de connexion", (tester) async {
+    Map<String, dynamic>? sent;
+    final state = _state(MockClient((r) async {
+      if (r.url.path == '/api/auth/register-agent') {
+        sent = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({'id': 5, 'status': 'pending'}, 201);
+      }
+      return _json({});
+    }));
+    await tester.pumpWidget(EcoAlertApp(state: state));
+    await state.init();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('agent_request')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SONEDE'));
+    await tester.enterText(find.byKey(const Key('ar_name')), 'Agent Eau');
+    await tester.enterText(find.byKey(const Key('ar_email')), 'Eau@Test.tn');
+    await tester.enterText(find.byKey(const Key('ar_mat')), 'son-1234');
+    await tester.enterText(find.byKey(const Key('ar_pwd')), 'Motdepasse1');
+    await tester.ensureVisible(find.byKey(const Key('ar_send')));
+    await tester.tap(find.byKey(const Key('ar_send')));
+    await tester.pumpAndSettle();
+    expect(sent, {'name': 'Agent Eau', 'email': 'eau@test.tn', 'password': 'Motdepasse1', 'org': 'sonede', 'matricule': 'SON-1234'});
+    expect(find.textContaining("validation par l'administrateur"), findsOneWidget);
+  });
+
+  testWidgets('administrateur : onglet Admin, validation d\'un agent avec son périmètre', (tester) async {
+    Live.enabled = false;
+    Map<String, dynamic>? approved;
+    final state = _state(MockClient((r) async {
+      final p = r.url.path;
+      if (p == '/api/auth/login') {
+        return _json({'access_token': 'a', 'token': 'a', 'refresh_token': 'r',
+          'user': {'id': 1, 'email': 'admin@test.tn', 'name': 'Admin', 'role': 'admin', 'govs': []}});
+      }
+      if (p == '/api/admin/stats') {
+        return _json({'pending_users': 1, 'users': {'citizen': 4, 'steg': 1, 'sonede': 0, 'admin': 1},
+          'incidents': {'open': 3, 'unconfirmed_reports': 2, 'resolved': 1}});
+      }
+      if (p == '/api/admin/users') {
+        return _json([{'id': 7, 'email': 'steg2@test.tn', 'name': 'Nouvel Agent', 'role': 'steg', 'matricule': 'STEG-7',
+          'status': approved == null ? 'pending' : 'active', 'govs': [], 'mfa_enabled': false}]);
+      }
+      if (p == '/api/governorates') return _json([{'name': 'Ariana', 'lat': 36.86, 'lng': 10.19}, {'name': 'Tunis', 'lat': 36.8, 'lng': 10.18}]);
+      if (p == '/api/admin/users/7/approve') {
+        approved = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({});
+      }
+      if (p == '/api/agent/anomalies') return _json({'surge_ready': true, 'history_days': 40, 'rules': [], 'anomalies': []});
+      return _json([]);
+    }));
+    await tester.pumpWidget(EcoAlertApp(state: state));
+    await state.init();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('email')), 'admin@test.tn');
+    await tester.enterText(find.byKey(const Key('password')), 'Admin-pass-1');
+    await tester.tap(find.byKey(const Key('submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('EcoAlert TN · Administrateur'), findsOneWidget);
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('En attente : 1'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('user_7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Valider (choisir le périmètre)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tunis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+    expect(approved, {'govs': ['Tunis']});
+    Live.enabled = true;
+  });
+
+  testWidgets('Green Impact dans l\'application : chiffres réels, volume d\'eau « non calculé »', (tester) async {
+    Live.enabled = false;
+    Map<String, dynamic> net(int n) => {'incidents': n, 'resolved': 1, 'open': n - 1, 'rejected': 0, 'resolution_rate': 1 / n,
+      'citizen_reports': 2, 'repair_hours': {'samples': 1, 'median': 5.0, 'p90': 5.0}, 'by_gov': [{'gov': 'Tunis', 'total': n, 'resolved': 1, 'open': n - 1}],
+      'weekly': [], 'by_kind': {}};
+    final state = _state(MockClient((r) async {
+      final p = r.url.path;
+      if (p == '/api/auth/login') {
+        return _json({'access_token': 'a', 'token': 'a', 'refresh_token': 'r', 'user': {'id': 3, 'email': 'c@test.tn', 'name': 'C', 'role': 'citizen'}});
+      }
+      if (p == '/api/green') {
+        return _json({'days': 90, 'water': {...net(4), 'leaks': {'reported': 3, 'resolved': 1}, 'water_saved_liters': null},
+          'elec': {...net(2), 'consumption_kwh': null}});
+      }
+      return _json([]);
+    }));
+    await tester.pumpWidget(EcoAlertApp(state: state));
+    await state.init();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('email')), 'c@test.tn');
+    await tester.enterText(find.byKey(const Key('password')), 'Citoyen-pass-1');
+    await tester.tap(find.byKey(const Key('submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compte'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('info_green')), 200);
+    await tester.tap(find.byKey(const Key('info_green')));
+    await tester.pumpAndSettle();
+    expect(find.text("Fuites d'eau signalées"), findsOneWidget);
+    expect(find.text('5.0 h'), findsWidgets);
+    await tester.scrollUntilVisible(find.textContaining('Volume d\'eau économisé : non calculé'), 200);
+    expect(find.textContaining('Volume d\'eau économisé : non calculé'), findsOneWidget);
     Live.enabled = true;
   });
 }

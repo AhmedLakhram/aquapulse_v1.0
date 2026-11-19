@@ -235,6 +235,48 @@ class Api {
   Future<void> createIntervention(int id, int teamId, String description, int? etaAt) =>
       post('/api/incidents/$id/interventions', {'team_id': teamId, 'description': description, 'eta_at': ?etaAt});
 
+  Future<Incident> patchIncident(int id, Map<String, dynamic> changes) async =>
+      Incident.fromJson(Map<String, dynamic>.from(await _send('PATCH', '/api/incidents/$id', body: changes)));
+  Future<void> updateIntervention(int id, Map<String, dynamic> changes) => _send('PATCH', '/api/interventions/$id', body: changes);
+  Future<void> createTeam(String name, {String? org}) => post('/api/teams', {'name': name, 'org': ?org});
+  Future<List<dynamic>> colleagues(String net) async => await get('/api/agent/colleagues', {'net': net}) as List;
+  Future<void> createInterventionFull(int id, Map<String, dynamic> body) => post('/api/incidents/$id/interventions', body);
+  Future<void> publishIncident(Map<String, dynamic> body) => post('/api/incidents', body);
+  Future<void> publishScheduled(Map<String, dynamic> body) => post('/api/scheduled', body);
+  Future<void> deletePhoto(int attachmentId) => _send('DELETE', '/api/attachments/$attachmentId');
+
+  // ---------- Informations publiques ----------
+  Future<List<dynamic>> scheduled() async => await _send('GET', '/api/scheduled', auth: false) as List;
+  Future<List<dynamic>> governorates() async => await _send('GET', '/api/governorates', auth: false) as List;
+  Future<Map<String, dynamic>> green(int days) async =>
+      Map<String, dynamic>.from(await _send('GET', '/api/green', query: {'days': '$days'}, auth: false));
+  Future<Map<String, dynamic>> registerAgent(String name, String email, String password, String org, String matricule) async =>
+      Map<String, dynamic>.from(await _send('POST', '/api/auth/register-agent', auth: false, body: {
+        'name': name.trim(), 'email': email.trim().toLowerCase(), 'password': password, 'org': org,
+        'matricule': matricule.trim().toUpperCase()}));
+
+  // ---------- Double authentification (agents, administrateur) ----------
+  Future<bool> mfaStatus() async => (await get('/api/auth/mfa'))['enabled'] == true;
+  Future<Map<String, dynamic>> mfaSetup() async => Map<String, dynamic>.from(await post('/api/auth/mfa/setup'));
+  Future<void> mfaEnable(String code) => post('/api/auth/mfa/enable', {'code': code});
+  Future<void> mfaDisable(String password, String code) => post('/api/auth/mfa/disable', {'password': password, 'code': code});
+
+  // ---------- Administration ----------
+  Future<Map<String, dynamic>> adminStats() async => Map<String, dynamic>.from(await get('/api/admin/stats'));
+  Future<List<dynamic>> adminUsers() async => await get('/api/admin/users') as List;
+  /// Action sur un compte : approve, reject, suspend, reactivate, mfa-reset, temp-password.
+  Future<dynamic> adminUser(int id, String action, [Map<String, dynamic>? body]) =>
+      post('/api/admin/users/$id/$action', body ?? <String, dynamic>{});
+  Future<void> adminPerimeter(int id, List<String> govs) => _send('PUT', '/api/admin/users/$id/govs', body: {'govs': govs});
+  Future<List<dynamic>> adminAudit() async => await get('/api/admin/audit') as List;
+  Future<List<dynamic>> betaReleases() async => await get('/api/admin/beta/releases') as List;
+  Future<List<dynamic>> betaTesters() async => await get('/api/admin/beta/testers') as List;
+  Future<List<dynamic>> betaFeedback() async => await get('/api/admin/beta/feedback') as List;
+  Future<void> betaPublish(int id, bool on) => _send('PATCH', '/api/admin/beta/releases/$id', body: {'published': on});
+  Future<void> betaTester(int id, String status) => _send('PATCH', '/api/admin/beta/testers/$id', body: {'status': status});
+  Future<void> betaAddTester(String email) => post('/api/admin/beta/testers', {'email': email.trim()});
+  Future<void> betaFeedbackStatus(int id, String status) => _send('PATCH', '/api/admin/beta/feedback/$id', body: {'status': status});
+
   /// Photo d'un agent : visible des citoyens concernés (preuve de réparation) ou des agents seulement.
   Future<void> uploadAgentPhoto(int incidentId, Uint8List data, String mime, {required bool forReporters}) =>
       _send('POST', '/api/incidents/$incidentId/attachments',

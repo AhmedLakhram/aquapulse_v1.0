@@ -4,6 +4,7 @@ import '../api.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import 'account_screens.dart';
 
 enum _Mode { login, register, forgot }
 
@@ -175,6 +176,11 @@ class _AuthScreenState extends State<AuthScreen> {
             if (mode == _Mode.login) ...[
               TextButton(onPressed: () => _go(_Mode.register), child: Text(tr('register'))),
               TextButton(onPressed: () => _go(_Mode.forgot), child: Text(tr('forgot'))),
+              TextButton(
+                key: const Key('agent_request'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AgentRequestScreen())),
+                child: Text(tr('agent_request')),
+              ),
             ] else
               TextButton(onPressed: () => _go(_Mode.login), child: Text(tr('have_account'))),
             const SizedBox(height: 16),

@@ -6,6 +6,12 @@ import '../i18n.dart';
 import '../live.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../config.dart';
+import 'admin_screen.dart';
+import 'agent_forms.dart';
 import 'agent_incident_screen.dart';
 import 'home_screen.dart' show AccountTab;
 
@@ -27,6 +33,7 @@ const _filters = {
 class _AgentHomeScreenState extends State<AgentHomeScreen> {
   int tab = 0;
   String filter = 'todo';
+  final search = TextEditingController();
   List<Incident> all = [];
   Map<String, dynamic>? anomalies;
   bool loading = true;
@@ -47,6 +54,7 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
 
   @override
   void dispose() {
+    search.dispose();
     live?.stop();
     super.dispose();
   }
@@ -71,7 +79,10 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
   }
 
   List<Incident> get visible {
-    final l = filter == 'all' ? [...all] : all.where((i) => _filters[filter]!.contains(i.state)).toList();
+    final q = search.text.trim().toLowerCase();
+    final l = (filter == 'all' ? [...all] : all.where((i) => _filters[filter]!.contains(i.state)))
+        .where((i) => q.isEmpty || '${i.kind} ${i.place} ${i.gov} ${i.delegation ?? ''} ${i.desc} #${i.id}'.toLowerCase().contains(q))
+        .toList();
     // à traiter : les plus signalés d'abord ; sinon les plus récemment modifiés
     l.sort((a, b) => filter == 'todo'
         ? (b.users.compareTo(a.users) != 0 ? b.users.compareTo(a.users) : b.createdAt.compareTo(a.createdAt))
@@ -88,7 +99,8 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
   Widget build(BuildContext context) {
     final u = AppScope.of(context).api.user!;
     final nAno = (anomalies?['anomalies'] as List?)?.length ?? 0;
-    final pages = [_list(), _anomalies(), const AccountTab()];
+    final admin = u.role == 'admin';
+    final pages = [_list(), _map(), _anomalies(), if (admin) const AdminTab(), const AccountTab()];
     return Scaffold(
       appBar: AppBar(
         title: Text('${tr('app_name')} · ${tr('role_${u.role}')}'),
@@ -98,18 +110,72 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
         ],
       ),
       body: IndexedStack(index: tab, children: pages),
+      floatingActionButton: tab <= 1
+          ? FloatingActionButton(
+              key: const Key('agent_add'),
+              tooltip: tr('publish_incident'),
+              backgroundColor: Brand.red,
+              foregroundColor: Colors.white,
+              onPressed: _add,
+              child: const Icon(Icons.add),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.assignment_outlined), label: tr('tab_incidents')),
+          NavigationDestination(icon: const Icon(Icons.map_outlined), label: tr('tab_map')),
           NavigationDestination(
             icon: Badge(isLabelVisible: nAno > 0, label: Text('$nAno'), child: const Icon(Icons.insights_outlined)),
             label: tr('tab_anomalies'),
           ),
+          if (admin) NavigationDestination(icon: const Icon(Icons.admin_panel_settings_outlined), label: tr('tab_admin')),
           NavigationDestination(icon: const Icon(Icons.person_outline), label: tr('tab_account')),
         ],
       ),
+    );
+  }
+
+  Future<void> _add() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(children: [
+          ListTile(key: const Key('add_incident'), leading: const Icon(Icons.campaign), title: Text(tr('publish_incident')), onTap: () => Navigator.pop(ctx, 'inc')),
+          ListTile(key: const Key('add_sched'), leading: const Icon(Icons.event_note), title: Text(tr('schedule_title')), onTap: () => Navigator.pop(ctx, 'sch')),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final done = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => choice == 'inc' ? const PublishIncidentScreen() : const ScheduleScreen()));
+    if (done == true) reload(silent: true);
+  }
+
+  Widget _map() {
+    final shown = visible;
+    return FlutterMap(
+      options: const MapOptions(initialCenter: LatLng(34.2, 9.6), initialZoom: 6, interactionOptions: InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate)),
+      children: [
+        TileLayer(urlTemplate: Config.tileUrl, userAgentPackageName: Config.userAgent),
+        MarkerLayer(markers: [
+          for (final i in shown)
+            Marker(
+              point: LatLng(i.lat, i.lng),
+              width: 34,
+              height: 34,
+              child: GestureDetector(
+                onTap: () => open(i),
+                child: Container(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Brand.net(i.net), border: Border.all(color: Brand.state(i.state), width: 3)),
+                  child: Icon(i.net == 'elec' ? Icons.bolt : Icons.water_drop, size: 16, color: Colors.white),
+                ),
+              ),
+            ),
+        ]),
+        RichAttributionWidget(attributions: [TextSourceAttribution(tr('osm_credit'))]),
+      ],
     );
   }
 
@@ -130,6 +196,15 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
               ),
             ),
         ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        child: TextField(
+          key: const Key('agent_search'),
+          controller: search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search), hintText: tr('search_hint')),
+        ),
       ),
       if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, style: const TextStyle(color: Color(0xFFB3261E)))),
       Expanded(
