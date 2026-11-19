@@ -2,6 +2,11 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Suppression du compte par le citoyen (droit à l'effacement)
+- **Site** (carte → « Mes alertes » → « Mon compte ») et **application Android 1.0.1** (onglet Compte) : « Supprimer mon compte », confirmé par le mot de passe. Textes en français et en arabe.
+- Serveur : `POST /api/me/delete` (citoyens seulement ; agents et administrateur : par l'administrateur). Effacés : nom, e-mail, mot de passe, sessions, liens, notifications, lien avec les signalements, accès bêta. Conservés **sans lien avec la personne** : incidents, photos (EXIF/GPS déjà retirés), messages et historique signés « Citoyen ». Dans le journal d'audit, l'adresse est remplacée par « compte supprimé #id ». Mauvais mot de passe : refus (400), compté dans le blocage après échecs.
+- Tests : serveur **160/160 (+1 ignoré : PostGIS)** ; application **13/13**, `flutter analyze` sans remarque. Essai réel dans le navigateur (local, arabe) : refus puis suppression, retour à l'accueil, connexion impossible ensuite.
+
 ### 2026-11-19 — E-mails de production par Brevo
 - Le site en ligne envoie ses e-mails par **Brevo** (`smtp-relay.brevo.com`, port 2525, expéditeur vérifié). Envoi réel confirmé par Ahmed.
 - Expéditeur provisoire : une adresse Gmail (risque de spams) ; à remplacer par une adresse d'un domaine authentifié (DKIM, DMARC) quand un nom de domaine sera acheté.

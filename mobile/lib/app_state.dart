@@ -44,6 +44,11 @@ class AppState extends ChangeNotifier {
     await api.logout();
     notifyListeners();
   }
+
+  Future<void> deleteAccount(String password) async {
+    await api.deleteAccount(password);
+    notifyListeners();
+  }
 }
 
 /// Accès à l'état depuis n'importe quel écran.

@@ -94,6 +94,8 @@ textarea{resize:vertical;min-height:76px}
 .tlab{font-size:11px;font-weight:800;color:#0a2540;background:rgba(255,255,255,.85);border-radius:8px;padding:1px 5px;white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .nbadge{background:var(--crit);color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;margin-left:4px}
 .subh{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:14px 0 8px}
+.delacc summary{cursor:pointer;color:var(--crit);font-size:13px;font-weight:600}
+.delacc input{width:100%;margin:8px 0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:inherit}
 .notif{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;background:#fff;cursor:pointer}
 .notif.unread{border-left:5px solid var(--teal);background:#f1fbfb}
 .notif small{display:block;color:var(--muted);margin-top:3px}
@@ -127,7 +129,13 @@ textarea{resize:vertical;min-height:76px}
       <button data-tab="filters" onclick="switchTab('filters')">Filtres</button>
       <button data-tab="mine" id="mineTab" style="display:none" onclick="switchTab('mine')">Mes alertes <span id="nBadge" class="nbadge" style="display:none"></span></button>
     </div>
-    <div class="panel" id="p-mine"><div id="notifList"></div><h5 class="subh">Mes signalements</h5><div id="myReports"></div></div>
+    <div class="panel" id="p-mine"><div id="notifList"></div><h5 class="subh">Mes signalements</h5><div id="myReports"></div>
+      <h5 class="subh">Mon compte</h5>
+      <details class="delacc"><summary>Supprimer mon compte</summary>
+        <p class="hint">Votre nom, votre adresse e-mail et votre mot de passe seront effacés définitivement. Vos signalements restent utiles aux agents pour réparer, sans aucun lien avec vous.</p>
+        <input type="password" id="delPwd" placeholder="Votre mot de passe" autocomplete="current-password" aria-label="Votre mot de passe">
+        <button class="btn danger sm" id="delBtn" onclick="deleteAccount()">Supprimer définitivement</button>
+      </details></div>
     <div class="panel active" id="p-list">
       <input class="search" id="q" type="text" placeholder="Rechercher (ville, gouvernorat, mot-clé)…" aria-label="Rechercher">
       <div class="chips" id="typeChips"></div>
@@ -559,6 +567,19 @@ function banner() {
 }
 
 /* ===== Compte : notifications et signalements du citoyen ===== */
+/* Droit à l'effacement : le compte est supprimé, les signalements restent sans lien avec la personne */
+async function deleteAccount() {
+  const pwd = delPwd.value;
+  if (!pwd) return AP.toast("Saisissez votre mot de passe.", true);
+  if (!confirm(APi18n.t("Supprimer définitivement votre compte ? Cette action est irréversible."))) return;
+  delBtn.disabled = true;
+  try {
+    await AP.api("/api/me/delete", {method: "POST", body: {password: pwd}});
+    AP.setSession(null);
+    AP.toast("Votre compte a été supprimé.");
+    setTimeout(() => location.href = APSite.href("/"), 1800);
+  } catch (e) { AP.toast(e.message, true); delBtn.disabled = false; }
+}
 async function loadAccount() {
   const s = AP.session();
   if (!s || s.user.role !== "citizen") return;

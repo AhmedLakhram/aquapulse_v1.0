@@ -112,6 +112,10 @@ class MfaDisableIn(MfaCodeIn):
     password: str = Field(min_length=1, max_length=200)
 
 
+class DeleteAccountIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)      # confirmation : le mot de passe actuel
+
+
 class ReportIn(BaseModel):
     type: Literal["elec", "water", "leak"]
     description: str = Field(default="", max_length=500)

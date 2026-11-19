@@ -835,7 +835,18 @@ text: {
 "Mot de passe provisoire (affiché une seule fois) : copiez-le et transmettez-le à la personne.": "كلمة المرور المؤقتة (تُعرض مرة واحدة): انسخها وأرسلها إلى الشخص المعني.",
 "Mot de passe provisoire créé": "تم إنشاء كلمة مرور مؤقتة",
 /* ---------- Carte : fiche d'un incident (compléments) ---------- */
-"Nature": "النوع"
+"Nature": "النوع",
+/* ---------- Carte : suppression du compte (droit à l'effacement) ---------- */
+"Mon compte": "حسابي",
+"Supprimer mon compte": "حذف حسابي",
+"Votre nom, votre adresse e-mail et votre mot de passe seront effacés définitivement. Vos signalements restent utiles aux agents pour réparer, sans aucun lien avec vous.": "سيتم حذف اسمك وبريدك الإلكتروني وكلمة المرور نهائيًا. تبقى بلاغاتك مفيدة للأعوان لإصلاح الأعطاب، دون أي صلة بك.",
+"Votre mot de passe": "كلمة المرور",
+"Supprimer définitivement": "حذف نهائي",
+"Saisissez votre mot de passe.": "أدخل كلمة المرور.",
+"Supprimer définitivement votre compte ? Cette action est irréversible.": "حذف حسابك نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
+"Votre compte a été supprimé.": "تم حذف حسابك.",
+"Mot de passe incorrect.": "كلمة المرور غير صحيحة.",
+"Les comptes d'agent ou d'administrateur sont supprimés par l'administrateur : contactez-le.": "حسابات الأعوان والمشرف يحذفها المشرف: اتصل به."
 },
 
 /* Phrases avec une partie variable */

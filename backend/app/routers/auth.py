@@ -5,7 +5,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from .. import auth_tokens, db, mailer, settings
 from ..deps import (DUMMY_HASH, client_ip, current_user, email_limiter, login_fail_limiter, login_limiter,
                     refresh_limiter, register_limiter, require)
-from ..schemas import (EmailIn, LoginIn, MfaCodeIn, MfaDisableIn, RefreshIn, RegisterAgentIn, RegisterIn,
+from ..schemas import (DeleteAccountIn, EmailIn, LoginIn, MfaCodeIn, MfaDisableIn, RefreshIn, RegisterAgentIn, RegisterIn,
                        ResetPasswordIn, TokenIn)
 from ..security import (ACCESS_TTL, REFRESH_TTL, hash_password, make_token, mfa_uri, needs_rehash,
                         new_mfa_secret, verify_mfa, verify_password)
@@ -324,4 +324,39 @@ def my_notifications(user: dict = Depends(current_user)):
 def mark_notifications_read(user: dict = Depends(current_user)):
     with db.conn() as c:
         c.execute("UPDATE notifications SET is_read=1 WHERE user_id=?", (user["id"],))
+    return {"ok": True}
+
+
+@router.post("/api/me/delete")
+def delete_my_account(body: DeleteAccountIn, response: Response,
+                      user: dict = Depends(current_user)):
+    """Droit à l'effacement (loi organique 2004-63) : un citoyen supprime lui-même son compte.
+    Effacés : nom, e-mail, mot de passe, sessions, liens, notifications, lien avec ses signalements, accès bêta
+    (suppression en cascade). Conservés sans aucun lien avec la personne : les incidents, leurs photos (EXIF/GPS
+    déjà retirés), les messages et l'historique, signés « Citoyen », dont les agents ont besoin pour réparer.
+    Le journal d'audit garde la trace des actions, l'adresse e-mail y est remplacée par « compte supprimé #id ».
+    Agents et administrateur : demande à l'administrateur (historique des interventions)."""
+    if user["role"] != "citizen":
+        raise HTTPException(403, "Les comptes d'agent ou d'administrateur sont supprimés par l'administrateur : contactez-le.")
+    if login_fail_limiter.blocked(user["email"]):
+        raise HTTPException(429, "Trop d'échecs pour ce compte. Réessayez dans 15 minutes.")
+    with db.conn() as c:
+        u = c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+        if not verify_password(body.password, u["pw_hash"], u["salt"]):
+            login_fail_limiter.record(user["email"])
+            raise HTTPException(400, "Mot de passe incorrect.")
+        uid, email = u["id"], u["email"]
+        ghost = f"compte supprimé #{uid}"
+        # retirer l'adresse du journal d'audit (filtre exact en Python : « _ » et « % » sont des jokers en SQL)
+        rows = c.execute("SELECT id, username, detail FROM audit WHERE username=? OR detail LIKE ?",
+                         (email, f"%{email}%")).fetchall()
+        for r in rows:
+            name = ghost if r["username"] == email else r["username"]
+            detail = r["detail"].replace(email, ghost) if r["detail"] else r["detail"]
+            if (name, detail) != (r["username"], r["detail"]):
+                c.execute("UPDATE audit SET username=?, detail=? WHERE id=?", (name, detail, r["id"]))
+        c.execute("DELETE FROM users WHERE id=?", (uid,))
+        db.audit(c, ghost, "account.delete", str(uid))
+    login_fail_limiter.clear(email)
+    _clear_refresh_cookie(response)
     return {"ok": True}

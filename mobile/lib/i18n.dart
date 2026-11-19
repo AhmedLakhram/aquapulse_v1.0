@@ -22,6 +22,14 @@ const Map<String, Map<String, String>> _t = {
   'login': {'fr': 'Connexion', 'ar': 'تسجيل الدخول'},
   'sign_in': {'fr': 'Se connecter', 'ar': 'الدخول'},
   'logout': {'fr': 'Déconnexion', 'ar': 'تسجيل الخروج'},
+  'delete_account': {'fr': 'Supprimer mon compte', 'ar': 'حذف حسابي'},
+  'delete_account_info': {
+    'fr': 'Votre nom, votre adresse e-mail et votre mot de passe seront effacés définitivement. '
+        'Vos signalements restent utiles aux agents pour réparer, sans aucun lien avec vous.',
+    'ar': 'سيتم حذف اسمك وبريدك الإلكتروني وكلمة المرور نهائيًا. تبقى بلاغاتك مفيدة للأعوان لإصلاح الأعطاب، دون أي صلة بك.',
+  },
+  'delete_account_confirm': {'fr': 'Supprimer définitivement', 'ar': 'حذف نهائي'},
+  'delete_account_done': {'fr': 'Votre compte a été supprimé.', 'ar': 'تم حذف حسابك.'},
   'email': {'fr': 'E-mail', 'ar': 'البريد الإلكتروني'},
   'password': {'fr': 'Mot de passe', 'ar': 'كلمة المرور'},
   'full_name': {'fr': 'Nom complet', 'ar': 'الاسم الكامل'},
@@ -186,6 +194,9 @@ const Map<String, String> serverMessagesAr = {
   'Trop de signalements. Réessayez plus tard.': 'بلاغات كثيرة. أعد المحاولة لاحقًا.',
   'Trop de photos envoyées. Réessayez plus tard.': 'تم إرسال صور كثيرة. أعد المحاولة لاحقًا.',
   'Session expirée. Reconnectez-vous.': 'انتهت الجلسة. أعد تسجيل الدخول.',
+  'Mot de passe incorrect.': 'كلمة المرور غير صحيحة.',
+  "Les comptes d'agent ou d'administrateur sont supprimés par l'administrateur : contactez-le.":
+      'حسابات الأعوان والمشرف يحذفها المشرف: اتصل به.',
   'Photo trop lourde (8 Mo au maximum)': 'الصورة كبيرة جدًا (8 ميغابايت كحد أقصى)',
   'Cet incident est clos : faites un nouveau signalement si le problème continue':
       'هذا الحادث مغلق: قدّم بلاغًا جديدًا إذا استمر المشكل',

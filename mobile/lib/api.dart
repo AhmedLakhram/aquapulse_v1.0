@@ -117,6 +117,12 @@ class Api {
     await _clear();
   }
 
+  /// Droit à l'effacement (citoyens) : le serveur efface le compte, puis la session locale est oubliée.
+  Future<void> deleteAccount(String password) async {
+    await post('/api/me/delete', {'password': password});
+    await _clear();
+  }
+
   Future<void> _clear() async {
     accessToken = null;
     user = null;

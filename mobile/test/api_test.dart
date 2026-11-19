@@ -86,6 +86,32 @@ void main() {
     expect(store.value, 'ref1');
   });
 
+  test('suppression du compte : mot de passe envoyé, session locale effacée ; refus traduit', () async {
+    late Map<String, dynamic> sent;
+    var ok = false;
+    final store = MemoryTokenStore();
+    final api = Api(
+      baseUrl: 'http://x',
+      store: store,
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/login')) return _json(_session('acc1', 'ref1'));
+        sent = jsonDecode(r.body) as Map<String, dynamic>;
+        return ok ? _json({'ok': true}) : _json({'detail': 'Mot de passe incorrect.'}, 400);
+      }),
+    );
+    await api.login('c@test.tn', 'secret-1');
+    currentLang = 'ar';
+    await expectLater(api.deleteAccount('faux'),
+        throwsA(isA<ApiError>().having((e) => e.message, 'message', 'كلمة المرور غير صحيحة.')));
+    expect(api.user, isNotNull);                       // refus : rien n'est effacé
+    ok = true;
+    await api.deleteAccount('secret-1');
+    expect(sent['password'], 'secret-1');
+    expect(api.user, isNull);
+    expect(api.accessToken, isNull);
+    expect(await store.read(), isNull);
+  });
+
   test('erreurs du serveur : message, code, traduction arabe', () async {
     final api = Api(
       baseUrl: 'http://x',

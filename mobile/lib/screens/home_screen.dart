@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../live.dart';
@@ -164,6 +165,17 @@ class _AccountTab extends StatelessWidget {
           title: Text(tr('logout')),
           onTap: () => app.logout(),
         ),
+        if (u.isCitizen)
+          ListTile(
+            key: const Key('delete_account'),
+            leading: const Icon(Icons.delete_forever_outlined, color: Brand.red),
+            title: Text(tr('delete_account'), style: const TextStyle(color: Brand.red)),
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final done = await showDialog<bool>(context: context, builder: (_) => _DeleteAccountDialog(app));
+              if (done == true) messenger.showSnackBar(SnackBar(content: Text(tr('delete_account_done'))));
+            },
+          ),
         const Divider(height: 32),
         Text(tr('privacy_note'), style: const TextStyle(color: Brand.muted, fontSize: 12.5)),
         const SizedBox(height: 6),
@@ -173,4 +185,66 @@ class _AccountTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Confirmation par le mot de passe avant l'effacement définitif du compte.
+class _DeleteAccountDialog extends StatefulWidget {
+  final AppState app;
+  const _DeleteAccountDialog(this.app);
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final pwd = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    pwd.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (pwd.text.isEmpty) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.app.deleteAccount(pwd.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('delete_account')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('delete_account_info')),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('delete_password'),
+            controller: pwd,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(labelText: tr('password'), errorText: error),
+            onSubmitted: (_) => _submit(),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(false), child: Text(tr('cancel'))),
+          FilledButton(
+            key: const Key('delete_confirm'),
+            style: FilledButton.styleFrom(backgroundColor: Brand.red),
+            onPressed: busy ? null : _submit,
+            child: Text(tr('delete_account_confirm')),
+          ),
+        ],
+      );
 }
