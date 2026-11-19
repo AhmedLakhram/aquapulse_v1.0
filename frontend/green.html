@@ -38,7 +38,7 @@
   <div class="crumbs"><a href="/">Accueil</a> › Green Impact</div>
   <span class="eyebrow" style="color:#7fe7ea">Mesures réelles uniquement</span>
   <h1>Green <em>Impact</em></h1>
-  <p class="lead">Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité, et sobriété du site lui-même. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.</p>
+  <p class="lead">Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.</p>
   <div class="period" role="group" aria-label="Période">
     <button data-d="30" onclick="setDays(30)">30 jours</button>
     <button data-d="90" class="on" onclick="setDays(90)">90 jours</button>
@@ -66,14 +66,6 @@
   <div class="tbl-wrap mt"><table class="tbl" id="eGov"></table></div>
 </div></section>
 
-<section class="sec"><div class="wrap">
-  <span class="eyebrow">Sobriété numérique</span><h2 class="t">Le poids réel du site</h2>
-  <p class="disclaim">Taille des fichiers réellement servis par EcoAlert TN, avant et après compression. Les bibliothèques chargées depuis un CDN (carte Leaflet) ne sont pas comptées : elles sont listées à part.</p>
-  <div class="tbl-wrap mt"><table class="tbl" id="pages"></table></div>
-  <div class="figs" id="dFigs"></div>
-  <p class="src-note" id="since"></p>
-</div></section>
-
 <section class="sec alt"><div class="wrap">
   <span class="eyebrow">Méthode</span><h2 class="t">Comment ces chiffres sont calculés</h2>
   <ul class="method">
@@ -81,15 +73,12 @@
     <li>Durée de réparation : de la création de l'incident à son passage à « Résolu » dans l'historique. Les incidents résolus sans historique (importés de l'ancienne version) n'ont pas de durée.</li>
     <li>Médiane : la moitié des réparations ont pris moins de temps. 90e centile : 9 réparations sur 10 ont pris moins de temps.</li>
     <li>Volume d'eau économisé et consommation d'électricité : non calculés, car aucun débit ni compteur n'est relié à la plateforme. Un chiffre serait une supposition.</li>
-    <li>Mesures du serveur : comptées depuis son dernier démarrage (il redémarre après une mise à jour ou une mise en veille). « Non modifié » : le navigateur avait déjà le fichier, rien n'a été renvoyé.</li>
-    <li>Photos : réencodées en WebP à l'envoi, métadonnées EXIF et position GPS retirées.</li>
   </ul>
 </div></section>
 </div>
 <script>APSite.footer()</script>
 <script>
 const nf = (x, d = 0) => x == null ? "—" : Number(x).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR", {maximumFractionDigits: d, minimumFractionDigits: d});
-const kb = b => b == null ? "—" : b >= 1048576 ? `${nf(b / 1048576, 1)} Mo` : `${nf(b / 1024, 1)} Ko`;
 const pct = x => x == null ? "—" : `${nf(x * 100)} %`;
 const hours = h => h == null ? "—" : h < 48 ? `${nf(h, 1)} h` : `${nf(h / 24, 1)} j`;
 const esc = AP.esc;
@@ -143,19 +132,6 @@ async function load() {
   document.getElementById("wGov").innerHTML = govTable(w);
   document.getElementById("eGov").innerHTML = govTable(e);
 
-  const dg = d.digital, s = dg.server;
-  document.getElementById("pages").innerHTML = `<thead><tr><th>Page</th><th>Fichiers</th><th>Poids brut</th><th>Poids compressé</th><th>Bibliothèques externes</th></tr></thead><tbody>${dg.pages.map(p =>
-    `<tr><td translate="no">${esc(p.route)}</td><td class="num">${nf(p.files)}</td><td class="num">${kb(p.bytes)}</td><td class="num"><b>${kb(p.gzip_bytes)}</b></td><td translate="no">${esc(p.external.join(", ") || "—")}</td></tr>`).join("")}</tbody>`;
-  document.getElementById("dFigs").innerHTML = `
-    <div class="fig"><b class="num">${nf(s.http.requests)}</b><span>Requêtes à l'API</span></div>
-    <div class="fig"><b class="num">${s.http.p50_ms == null ? "—" : nf(s.http.p50_ms, 1) + " ms"}</b><span>Temps de réponse médian</span></div>
-    <div class="fig"><b class="num">${pct(s.static.cache_rate)}</b><span>Fichiers « non modifié » (cache)</span></div>
-    <div class="fig"><b class="num">${s.sql.avg_ms == null ? "—" : nf(s.sql.avg_ms, 2) + " ms"}</b><span>Durée moyenne d'une requête SQL</span></div>
-    <div class="fig"><b class="num">${kb(s.http.bytes + s.static.bytes)}</b><span>Données envoyées</span></div>
-    <div class="fig"><b class="num">${nf(dg.photos.count)}</b><span>Photos stockées</span></div>
-    <div class="fig"><b class="num">${kb(dg.photos.avg_bytes)}</b><span>Taille moyenne d'une photo (WebP)</span></div>
-    <div class="fig"><b class="num">${s.process.memory_mb == null ? "—" : nf(s.process.memory_mb) + " Mo"}</b><span>Mémoire du serveur</span></div>`;
-  document.getElementById("since").innerHTML = `<span>Mesures du serveur depuis son dernier démarrage :</span> <span class="num">${new Date(s.since).toLocaleString(document.documentElement.lang === "ar" ? "ar-TN" : "fr-FR")}</span>`;
 }
 load();
 APData.load().then(d => APSite.live(d.online));

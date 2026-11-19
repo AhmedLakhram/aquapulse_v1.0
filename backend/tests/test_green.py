@@ -50,7 +50,7 @@ def test_water_and_energy_impact_use_only_real_records(client, clean):
         _inc(c, net="elec", kind="Coupure d'électricité", state="resolved", resolved_after_h=4, now=FUT)
         d = {"water": green.water_impact(c, 90, FUT), "elec": green.energy_impact(c, 90, FUT)}
     api = client.get("/api/green?days=90").json()
-    assert api["days"] == 90 and {"water", "elec", "digital"} <= set(api)
+    assert api["days"] == 90 and {"water", "elec"} <= set(api) and "digital" not in api   # mesures du site : admin
     w = d["water"]
     assert (w["incidents"], w["resolved"], w["open"], w["rejected"]) == (4, 3, 1, 1)
     assert w["leaks"] == {"reported": 3, "resolved": 3}
@@ -63,23 +63,21 @@ def test_water_and_energy_impact_use_only_real_records(client, clean):
     assert e["consumption_kwh"] is None and e["consumption_note"]
 
 
-def test_digital_measures_page_weight_compression_and_server(client, clean):
+def test_digital_measures_page_weight_compression_and_server(client, admin, clean):
     page = client.get("/carte")
     assert page.headers.get("content-encoding") == "gzip"            # pages compressées
     js = client.get("/static/assets/common.js")
     again = client.get("/static/assets/common.js", headers={"If-None-Match": js.headers["etag"]})
     assert again.status_code == 304                                   # cache du navigateur
     assert js.headers["cache-control"] == "no-cache" and page.headers["cache-control"] == "no-cache"
-    d = client.get("/api/green").json()["digital"]
+    d = client.get("/api/admin/green/server", headers=admin).json()
     carte = next(p for p in d["pages"] if p["route"] == "/carte")
     assert 0 < carte["gzip_bytes"] < carte["bytes"] and carte["files"] >= 3
     assert "cdnjs.cloudflare.com" in carte["external"]
     with db.conn() as c:
         n = c.execute("SELECT COUNT(*) FROM attachments").scalar()
     assert d["photos"]["count"] == n and (d["photos"]["avg_bytes"] is None) == (n == 0)
-    s = d["server"]
-    assert s["http"]["requests"] >= 1 and s["static"]["not_modified"] == 1 and s["sql"]["queries"] > 0
-    assert "slowest" not in s["sql"]                                  # requêtes SQL : administrateur seulement
+    assert d["http"]["requests"] >= 1 and d["static"]["not_modified"] == 1 and d["sql"]["queries"] > 0
 
 
 def test_server_details_admin_only(client, admin, citizen):

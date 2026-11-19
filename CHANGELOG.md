@@ -2,6 +2,11 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Green Impact : sobriété numérique retirée de la page publique
+- À la demande d'Ahmed, la section « Sobriété numérique » est retirée de `/green-impact`, ainsi que les mesures du site de la réponse publique `/api/green`. Elles concernent le poids des pages, les photos et les mesures du serveur.
+- Elles restent disponibles pour l'administrateur seulement, sur `/api/admin/green/server`. La compression gzip et la règle de cache restent actives.
+- Tests serveur : **168/168 (+1 ignoré : PostGIS)**.
+
 ### 2026-11-19 — Phase 7 (Green Impact, anomalies) et espace agent dans l'application
 **Green Impact** (page publique `/green-impact`, API `/api/green`) : uniquement des mesures réelles.
 - Réseaux : incidents enregistrés, résolus, taux de résolution, durée de réparation (médiane et 90e centile, de la création au passage à « Résolu » dans l'historique), répartition par gouvernorat, évolution par semaine. Prévisions IA et signalements rejetés exclus.

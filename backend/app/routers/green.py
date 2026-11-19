@@ -14,21 +14,23 @@ admin_only = require("admin")
 
 @router.get("/api/green")
 def green_impact(days: int = Query(90, ge=7, le=365)):
-    """Indicateurs publics : réseaux (incidents réels), poids des pages, photos, mesures du serveur.
-    Aucune position ni donnée personnelle ; rien d'estimé (les volumes non mesurés valent None)."""
+    """Indicateurs publics des réseaux (incidents réels). Aucune position ni donnée personnelle ; rien
+    d'estimé (les volumes non mesurés valent None). Les mesures du site et du serveur sont réservées à
+    l'administrateur (/api/admin/green/server)."""
     now = db.now_ms()
     with db.conn() as c:
         water = green.water_impact(c, days, now)
         elec = green.energy_impact(c, days, now)
-        photos = green.photo_stats(c)
-    return {"days": days, "generated_at": now, "water": water, "elec": elec,
-            "digital": {**green.page_weights(FRONTEND_DIR), "photos": photos, "server": metrics.snapshot()}}
+    return {"days": days, "generated_at": now, "water": water, "elec": elec}
 
 
 @router.get("/api/admin/green/server")
 def green_server_details(admin: dict = Depends(admin_only)):
-    """Mesures du serveur avec les requêtes SQL les plus lentes (administrateur seulement)."""
-    return metrics.snapshot(details=True)
+    """Sobriété numérique (administrateur seulement) : mesures du serveur avec les requêtes SQL les plus
+    lentes, poids réel des pages, photos stockées."""
+    with db.conn() as c:
+        photos = green.photo_stats(c)
+    return {**metrics.snapshot(details=True), **green.page_weights(FRONTEND_DIR), "photos": photos}
 
 
 @router.get("/api/agent/anomalies")

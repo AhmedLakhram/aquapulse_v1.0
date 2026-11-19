@@ -911,7 +911,9 @@ text: {
 "Incidents des 7 derniers jours comparés à la moyenne des 8 semaines précédentes, par gouvernorat et réseau. Alerte si au moins 3 incidents et probabilité de hasard inférieure à 1 % (loi de Poisson).": "حوادث الأيام السبعة الأخيرة مقارنة بمتوسط الأسابيع الثمانية السابقة، حسب الولاية والشبكة. تنبيه إذا بلغت 3 حوادث على الأقل وكان احتمال الصدفة أقل من 1 % (قانون بواسون).",
 "Au moins 3 incidents du même réseau dans la même délégation en 30 jours.": "3 حوادث على الأقل في نفس الشبكة ونفس المعتمدية خلال 30 يومًا.",
 "Au moins 3 signalements citoyens ouverts à moins de 1 km les uns des autres en 24 heures.": "3 بلاغات مواطنين مفتوحة على الأقل، تفصل بينها أقل من 1 كم، خلال 24 ساعة.",
-"Au moins 5 signalements citoyens en 30 jours dans un gouvernorat, dont 50 % ou plus rejetés.": "5 بلاغات مواطنين على الأقل خلال 30 يومًا في ولاية، رُفض 50 % منها أو أكثر."
+"Au moins 5 signalements citoyens en 30 jours dans un gouvernorat, dont 50 % ou plus rejetés.": "5 بلاغات مواطنين على الأقل خلال 30 يومًا في ولاية، رُفض 50 % منها أو أكثر.",
+/* ---------- Green Impact (page sans la sobriété numérique) ---------- */
+"Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.": "ما تقيسه المنصة فعلًا: إصلاح أعطاب شبكتي الماء والكهرباء. ما لا يُقاس يُذكر على أنه غير مقاس، ولا يُقدَّر أبدًا."
 },
 
 /* Phrases avec une partie variable */
