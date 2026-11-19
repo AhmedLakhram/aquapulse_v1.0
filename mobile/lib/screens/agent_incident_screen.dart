@@ -272,9 +272,10 @@ class _AgentIncidentScreenState extends State<AgentIncidentScreen> {
               for (final to in inc.next)
                 to == 'rejected'
                     ? OutlinedButton(key: Key('go_$to'), onPressed: busy ? null : () => _transition(to), child: Text(goLabel(inc.state, to)))
-                    : FilledButton.tonal(
+                    : FilledButton(
                         key: Key('go_$to'),
-                        style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                        // texte blanc sur bleu nuit (la variante « tonal » donnait un texte sombre sur fond sombre)
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: Colors.white),
                         onPressed: busy ? null : () => _transition(to),
                         child: Text(goLabel(inc.state, to)),
                       ),
