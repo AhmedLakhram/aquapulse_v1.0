@@ -913,7 +913,9 @@ text: {
 "Au moins 3 signalements citoyens ouverts à moins de 1 km les uns des autres en 24 heures.": "3 بلاغات مواطنين مفتوحة على الأقل، تفصل بينها أقل من 1 كم، خلال 24 ساعة.",
 "Au moins 5 signalements citoyens en 30 jours dans un gouvernorat, dont 50 % ou plus rejetés.": "5 بلاغات مواطنين على الأقل خلال 30 يومًا في ولاية، رُفض 50 % منها أو أكثر.",
 /* ---------- Green Impact (page sans la sobriété numérique) ---------- */
-"Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.": "ما تقيسه المنصة فعلًا: إصلاح أعطاب شبكتي الماء والكهرباء. ما لا يُقاس يُذكر على أنه غير مقاس، ولا يُقدَّر أبدًا."
+"Ce que la plateforme mesure vraiment : réparations des réseaux d'eau et d'électricité. Ce qui n'est pas mesuré est indiqué comme tel, jamais estimé.": "ما تقيسه المنصة فعلًا: إصلاح أعطاب شبكتي الماء والكهرباء. ما لا يُقاس يُذكر على أنه غير مقاس، ولا يُقدَّر أبدًا.",
+/* ---------- Interruptions programmées (compléments) ---------- */
+"Carte": "الخريطة"
 },
 
 /* Phrases avec une partie variable */
@@ -952,7 +954,8 @@ patterns: [
   [/^(\d+) incidents \(eau\) en 7 jours à (.+), contre ([0-9,]+) par semaine en moyenne sur les (\d+) semaines précédentes\. Probabilité qu'une telle hausse soit due au hasard : (< 0,1|[0-9,]+) %\.$/, "$1 حوادث (الماء) خلال 7 أيام في $2، مقابل $3 أسبوعيًا في المتوسط خلال الأسابيع الـ$4 السابقة. احتمال أن يكون هذا الارتفاع صدفة: $5 %."],
   [/^(\d+) incidents \(eau\) en 30 jours dans la délégation (.+) \((.+)\) : vérifier l'état du réseau local\.$/, "$1 حوادث (الماء) خلال 30 يومًا في معتمدية $2 ($3): يجب التحقق من حالة الشبكة المحلية."],
   [/^(\d+) signalements citoyens \(eau\) ouverts à moins de 1 km les uns des autres en 24 h \((.+)\) : probablement une même panne plus étendue\.$/, "$1 بلاغات مواطنين (الماء) مفتوحة تفصل بينها أقل من 1 كم خلال 24 ساعة ($2): على الأرجح عطب واحد أوسع."],
-  [/^(\d+) signalements citoyens rejetés sur (\d+) en 30 jours \(eau, (.+)\) : faux signalements, doublons ou consigne mal comprise \?$/, "$1 بلاغات مواطنين مرفوضة من أصل $2 خلال 30 يومًا (الماء، $3): بلاغات كاذبة أو مكررة أو تعليمات غير مفهومة؟"]
+  [/^(\d+) signalements citoyens rejetés sur (\d+) en 30 jours \(eau, (.+)\) : faux signalements, doublons ou consigne mal comprise \?$/, "$1 بلاغات مواطنين مرفوضة من أصل $2 خلال 30 يومًا (الماء، $3): بلاغات كاذبة أو مكررة أو تعليمات غير مفهومة؟"],
+  [/^([0-9]+) interruptions?$/, "$1 انقطاع"]
 ],
 
 /* Remplacements à l'intérieur d'une phrase composée */

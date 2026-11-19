@@ -55,12 +55,12 @@
   let net = "all", items = [];
   const gov = document.getElementById("gov");
   gov.insertAdjacentHTML("beforeend", Object.keys(APData.GOV).sort((a, b) => a.localeCompare(b, "fr")).map(g => `<option>${g}</option>`).join(""));
-  const hm = t => new Date(t).toLocaleTimeString((window.APi18n ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"});
+  const hm = t => new Date(t).toLocaleTimeString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"});
   function draw() {
     const l = items.filter(s => (net === "all" || s.net === net) && (!gov.value || s.gov === gov.value)).sort((a, b) => a.starts_at - b.starts_at);
     if (!l.length) { days.innerHTML = '<div class="empty">Aucune interruption programmée pour ces critères.</div>'; return; }
     const groups = {};
-    l.forEach(s => { const k = new Date(s.starts_at).toLocaleDateString((window.APi18n ? APi18n.locale() : "fr-FR"), {weekday: "long", day: "numeric", month: "long"}); (groups[k] = groups[k] || []).push(s); });
+    l.forEach(s => { const k = new Date(s.starts_at).toLocaleDateString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), {weekday: "long", day: "numeric", month: "long"}); (groups[k] = groups[k] || []).push(s); });
     days.innerHTML = Object.entries(groups).map(([k, g]) => `<div class="day"><h3>${k} <span>${g.length} interruption${g.length > 1 ? "s" : ""}</span></h3>
       ${g.map(s => `<div class="sc ${s.net === "water" ? "water" : ""}">
         <div class="hr">${hm(s.starts_at)} → ${hm(s.ends_at)}<small>${Math.round((s.ends_at - s.starts_at) / 36e5 * 10) / 10} h</small></div>

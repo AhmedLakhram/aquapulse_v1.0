@@ -82,7 +82,7 @@ const AP = (() => {
     }
   }
 
-  const fmt = ms => new Date(ms).toLocaleString(window.APi18n ? APi18n.locale() : 'fr-FR', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const fmt = ms => new Date(ms).toLocaleString(typeof APi18n !== "undefined" ? APi18n.locale() : 'fr-FR', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `il y a ${Math.max(m, 0)} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
 
   let toastTimer;

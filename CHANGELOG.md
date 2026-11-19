@@ -2,6 +2,11 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Dates en arabe et page des interruptions
+- **Dates et heures en arabe** : elles restaient en français sur le site en arabe (interruptions programmées, heure « données en direct », dates des listes). En cause, le test `window.APi18n` : la variable est déclarée avec `const`, donc absente de `window`. Il est remplacé par `typeof APi18n`.
+- **Page des interruptions** : « 1 interruption » et le bouton « Carte » sont maintenant traduits.
+- **Application** : les boutons de changement d'état de l'espace agent ont un texte blanc, lisible.
+
 ### 2026-11-19 — Green Impact : sobriété numérique retirée de la page publique
 - À la demande d'Ahmed, la section « Sobriété numérique » est retirée de `/green-impact`, ainsi que les mesures du site de la réponse publique `/api/green`. Elles concernent le poids des pages, les photos et les mesures du serveur.
 - Elles restent disponibles pour l'administrateur seulement, sur `/api/admin/green/server`. La compression gzip et la règle de cache restent actives.

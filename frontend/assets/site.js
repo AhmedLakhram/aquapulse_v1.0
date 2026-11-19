@@ -142,7 +142,7 @@ const APSite = (() => {
     const d = document.getElementById("liveDot"), t = document.getElementById("liveTxt");
     if (!d) return;
     d.classList.toggle("off", !online);
-    t.textContent = txt || (online ? "Données en direct · " + new Date().toLocaleTimeString((window.APi18n ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"}) : "Mode démonstration hors ligne");
+    t.textContent = txt || (online ? "Données en direct · " + new Date().toLocaleTimeString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"}) : "Mode démonstration hors ligne");
   }
 
   /* Abonnement temps réel : recharge les données à chaque événement du serveur */
@@ -161,9 +161,9 @@ const APSite = (() => {
 
   function schedRange(s) {
     const o = {weekday: "long", day: "numeric", month: "long"};
-    return new Date(s.starts_at).toLocaleDateString((window.APi18n ? APi18n.locale() : "fr-FR"), o) + " · " +
-      new Date(s.starts_at).toLocaleTimeString((window.APi18n ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"}) + " → " +
-      new Date(s.ends_at).toLocaleTimeString((window.APi18n ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"});
+    return new Date(s.starts_at).toLocaleDateString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), o) + " · " +
+      new Date(s.starts_at).toLocaleTimeString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"}) + " → " +
+      new Date(s.ends_at).toLocaleTimeString((typeof APi18n !== "undefined" ? APi18n.locale() : "fr-FR"), {hour: "2-digit", minute: "2-digit"});
   }
 
   document.addEventListener("DOMContentLoaded", () => { prefetch(); reveal(); });
