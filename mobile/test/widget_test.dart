@@ -109,6 +109,11 @@ void main() {
 
     expect(find.text('EcoAlert TN · Agent STEG'), findsOneWidget);
     expect(find.byKey(const Key('agent_inc_41')), findsNothing);          // « À traiter » : rien
+    await tester.tap(find.text('Carte'));                                 // la carte montre les incidents en cours,
+    await tester.pumpAndSettle();                                          // quel que soit le filtre de la liste
+    expect(find.byKey(const Key('marker_41')), findsOneWidget);
+    await tester.tap(find.text('Incidents'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('filter_doing')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('agent_inc_41')), findsOneWidget);

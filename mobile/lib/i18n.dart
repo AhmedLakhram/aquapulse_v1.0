@@ -164,6 +164,7 @@ const Map<String, Map<String, String>> _t = {
   'account_role_citizen': {'fr': 'Compte citoyen', 'ar': 'حساب مواطن'},
   // Espace agent (STEG, SONEDE, administrateur) et anomalies
   'agent_space': {'fr': "Espace agent", 'ar': "فضاء العون"},
+  'map_open': {'fr': 'En cours', 'ar': 'جارية'},
   'role_citizen': {'fr': 'Citoyen', 'ar': 'مواطن'},
   'role_steg': {'fr': "Agent STEG", 'ar': "عون الستاغ"},
   'role_sonede': {'fr': "Agent SONEDE", 'ar': "عون الصوناد"},

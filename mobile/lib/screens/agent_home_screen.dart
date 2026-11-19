@@ -33,6 +33,7 @@ const _filters = {
 class _AgentHomeScreenState extends State<AgentHomeScreen> {
   int tab = 0;
   String filter = 'todo';
+  bool mapAll = false;
   final search = TextEditingController();
   List<Incident> all = [];
   Map<String, dynamic>? anomalies;
@@ -153,8 +154,33 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
     if (done == true) reload(silent: true);
   }
 
+  /// Carte : tous les incidents du périmètre (ouverts par défaut), indépendamment du filtre de la liste.
   Widget _map() {
-    final shown = visible;
+    final shown = all.where((i) => mapAll || i.isOpen).toList();
+    return Stack(children: [
+      _mapView(shown),
+      PositionedDirectional(
+        top: 10,
+        start: 10,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: false, label: Text('${tr('map_open')} (${all.where((i) => i.isOpen).length})')),
+                ButtonSegment(value: true, label: Text('${tr('f_all')} (${all.length})')),
+              ],
+              selected: {mapAll},
+              onSelectionChanged: (v) => setState(() => mapAll = v.first),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _mapView(List<Incident> shown) {
     return FlutterMap(
       options: const MapOptions(initialCenter: LatLng(34.2, 9.6), initialZoom: 6, interactionOptions: InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate)),
       children: [
@@ -166,6 +192,7 @@ class _AgentHomeScreenState extends State<AgentHomeScreen> {
               width: 34,
               height: 34,
               child: GestureDetector(
+                key: Key('marker_${i.id}'),
                 onTap: () => open(i),
                 child: Container(
                   decoration: BoxDecoration(shape: BoxShape.circle, color: Brand.net(i.net), border: Border.all(color: Brand.state(i.state), width: 3)),

@@ -2,6 +2,10 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Application 1.0.4 : carte de l'agent
+- La carte de l'espace agent suivait le filtre de la liste (« À traiter » par défaut) : un agent ne voyait donc pas sur la carte les incidents en cours, alors que le site les montrait. La carte affiche maintenant tous les incidents ouverts du périmètre, avec un choix « En cours » ou « Tous ».
+- Tests : application **19/19**, dont une vérification de la carte.
+
 ### 2026-11-19 — Application 1.0.3 : toutes les fonctions du site
 À la demande d'Ahmed, l'application reprend les fonctions du site.
 
