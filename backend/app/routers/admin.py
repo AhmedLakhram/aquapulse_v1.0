@@ -100,7 +100,8 @@ def mfa_reset(uid: int, admin: dict = Depends(admin_only)):
 def temp_password(uid: int, admin: dict = Depends(admin_only)):
     """Mot de passe provisoire (utilisateur qui a oublié le sien quand les e-mails ne partent pas).
     Affiché UNE fois à l'administrateur, qui le transmet à la personne ; jamais stocké en clair ni journalisé.
-    Les sessions ouvertes de ce compte sont fermées."""
+    Les sessions ouvertes de ce compte sont fermées. L'adresse est considérée comme vérifiée (comme après
+    « mot de passe oublié ») : l'administrateur a transmis le mot de passe lui-même à la personne."""
     import secrets
     import string
     alphabet = string.ascii_letters + string.digits
@@ -111,7 +112,7 @@ def temp_password(uid: int, admin: dict = Depends(admin_only)):
     with db.conn() as c:
         t = _target(c, uid, admin)
         h, s = hash_password(pwd)
-        c.execute("UPDATE users SET pw_hash=?, salt=? WHERE id=?", (h, s, uid))
+        c.execute("UPDATE users SET pw_hash=?, salt=?, email_verified=1 WHERE id=?", (h, s, uid))
         auth_tokens.revoke_all(c, uid)
         db.audit(c, admin["email"], "password.temp", str(uid), t["email"])
     login_fail_limiter.clear(t["email"])       # débloque un compte verrouillé après trop d'échecs

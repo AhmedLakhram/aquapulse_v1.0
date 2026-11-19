@@ -268,3 +268,12 @@ def test_admin_temporary_password(client, admin, citizen):
     admin_id = client.get("/api/me", headers=admin).json()["id"]
     assert client.post(f"/api/admin/users/{admin_id}/temp-password", headers=admin).status_code == 403
     assert client.post(f"/api/admin/users/{citizen['id']}/temp-password", headers=citizen["headers"]).status_code in (401, 403)
+
+
+def test_temporary_password_unblocks_an_unverified_account(client, admin, verification_on):
+    """Vérification d'e-mail active et e-mail jamais reçu : le mot de passe provisoire suffit à se connecter."""
+    client.post("/api/auth/register", json={"name": "Sans mail", "email": "sansmail@test.tn", "password": PWD})
+    assert _login(client, "sansmail@test.tn", PWD).status_code == 403
+    uid = next(u["id"] for u in client.get("/api/admin/users", headers=admin).json() if u["email"] == "sansmail@test.tn")
+    pwd = client.post(f"/api/admin/users/{uid}/temp-password", headers=admin).json()["password"]
+    assert _login(client, "sansmail@test.tn", pwd).status_code == 200
