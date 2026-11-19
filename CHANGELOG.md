@@ -2,6 +2,11 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — E-mails de production par Brevo
+- Le site en ligne envoie ses e-mails par **Brevo** (`smtp-relay.brevo.com`, port 2525, expéditeur vérifié). Envoi réel confirmé par Ahmed.
+- Expéditeur provisoire : une adresse Gmail (risque de spams) ; à remplacer par une adresse d'un domaine authentifié (DKIM, DMARC) quand un nom de domaine sera acheté.
+- Guide `docs/DEPLOIEMENT.md` mis à jour (port 2525, clé SMTP, pas de restriction IP).
+
 ### 2026-11-18 — Scénario de démonstration complet : trois défauts trouvés et corrigés
 Un scénario réel a été joué dans un vrai navigateur sur une copie locale du site (base vide, comptes et données fictifs) : inscription d'une citoyenne et d'un voisin, demandes de comptes STEG et SONEDE, validation par l'administrateur avec périmètre, deux signalements (électricité à Tunis, fuite d'eau à Ariana) avec GPS et photo, « Moi aussi », traitement par chaque agent dans son domaine (vérification, intervention, message public, photo de preuve, résolution avec compte rendu), notifications et suivi côté citoyenne, journal d'audit. Captures utilisées dans la présentation « EcoAlert TN - Démonstration détaillée ».
 - **Suivi après résolution** : une fois son incident résolu (donc retiré de la carte publique), la citoyenne ne pouvait plus ouvrir son suivi ni lire le compte rendu. La carte garde désormais les données de « mes signalements » pour ouvrir leur fiche.

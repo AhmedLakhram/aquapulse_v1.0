@@ -22,7 +22,9 @@ collent **directement dans les tableaux de bord** de Render et Supabase, jamais 
 
 ## 2. Envoi des e-mails (Brevo, gratuit jusqu'à 300 e-mails par jour) — environ 5 minutes
 1. Créer un compte sur <https://www.brevo.com>, vérifier l'adresse d'expédition.
-2. **SMTP & API → SMTP** : noter le serveur (`smtp-relay.brevo.com`), le port (587), l'identifiant et la clé SMTP.
+2. **SMTP & API → SMTP** : noter le serveur (`smtp-relay.brevo.com`) et l'identifiant (`…@smtp-brevo.com`) ; **Generate SMTP key** (variante Standard), clé affichée une seule fois. Ne pas activer la restriction par adresse IP (Render change d'adresse).
+   **Port 2525** sur Render gratuit (les ports 25, 465 et 587 y sont bloqués). Une clé expire après 90 jours sans envoi.
+   Une adresse Gmail comme expéditeur fonctionne mais risque les spams : authentifier un nom de domaine (DKIM, DMARC) dès qu'il existe.
 (Mailjet, Resend ou le serveur de l'organisme conviennent aussi.)
 
 ## 3. Render (serveur) — environ 10 minutes
@@ -39,6 +41,7 @@ collent **directement dans les tableaux de bord** de Render et Supabase, jamais 
    | `AQUAPULSE_ADMIN_PASSWORD` | mot de passe fort (12 caractères ou plus) |
    | `AQUAPULSE_PUBLIC_URL` | `https://ecoalert-tn.onrender.com` (adresse donnée par Render) |
    | `AQUAPULSE_SMTP_HOST` / `USER` / `PASSWORD` | valeurs Brevo |
+   | `AQUAPULSE_SMTP_PORT` | `2525` |
    | `AQUAPULSE_MAIL_FROM` | `EcoAlert TN <adresse-vérifiée@…>` |
 4. **Apply**, puis **Manual Deploy**. Au premier démarrage, le serveur crée les tables (Alembic), charge les
    24 gouvernorats et 264 délégations, et crée l'administrateur.
