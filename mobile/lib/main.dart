@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'app_state.dart';
+import 'screens/agent_home_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme.dart';
@@ -34,7 +35,7 @@ class EcoAlertApp extends StatelessWidget {
           home: !state.ready
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : state.loggedIn
-                  ? const HomeScreen()
+                  ? (state.api.user!.isStaff ? const AgentHomeScreen() : const HomeScreen())
                   : const AuthScreen(),
         ),
       ),

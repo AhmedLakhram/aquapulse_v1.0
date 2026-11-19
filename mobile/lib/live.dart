@@ -18,8 +18,11 @@ class Live {
   Timer? _auth, _retry;
   bool _stopped = false;
   static const _control = {'hello', 'auth', 'subscribed'};
+  /// Désactivé dans les tests d'écrans (pas de vrai serveur WebSocket).
+  static bool enabled = true;
 
   void start() {
+    if (!enabled) return;
     _stopped = false;
     _connect();
   }

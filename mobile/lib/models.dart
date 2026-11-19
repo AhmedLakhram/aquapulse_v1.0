@@ -6,10 +6,19 @@ import 'i18n.dart';
 class AppUser {
   final int id;
   final String email, name, role;
-  AppUser({required this.id, required this.email, required this.name, required this.role});
-  factory AppUser.fromJson(Map<String, dynamic> j) =>
-      AppUser(id: j['id'] as int, email: j['email'] as String, name: j['name'] as String, role: j['role'] as String);
+  final String? matricule;
+  final List<String> govs;              // périmètre de l'agent (vide : toute la Tunisie)
+  AppUser({required this.id, required this.email, required this.name, required this.role, this.matricule, this.govs = const []});
+  factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
+        id: j['id'] as int,
+        email: j['email'] as String,
+        name: j['name'] as String,
+        role: j['role'] as String,
+        matricule: j['matricule'] as String?,
+        govs: ((j['govs'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      );
   bool get isCitizen => role == 'citizen';
+  bool get isStaff => role == 'steg' || role == 'sonede' || role == 'admin';
 }
 
 const openStates = {'reported', 'verifying', 'accepted', 'assigned', 'in_progress'};
@@ -20,14 +29,16 @@ class Incident {
   final String? delegation;
   final double lat, lng;
   final int users, createdAt;
-  final int? etaAt, prob;
+  final int? etaAt, prob, updatedAt;
   final bool approx;
+  final List<String> next;              // espace agent : états possibles ensuite (selon le rôle)
+  final String? agent;
 
   Incident({
     required this.id, required this.net, required this.kind, required this.src, required this.gov,
     required this.place, required this.level, required this.state, required this.eta, required this.desc,
     required this.lat, required this.lng, required this.users, required this.createdAt,
-    this.delegation, this.etaAt, this.prob, this.approx = false,
+    this.delegation, this.etaAt, this.prob, this.approx = false, this.next = const [], this.updatedAt, this.agent,
   });
 
   factory Incident.fromJson(Map<String, dynamic> j) => Incident(
@@ -49,6 +60,9 @@ class Incident {
         etaAt: j['eta_at'] as int?,
         prob: j['prob'] as int?,
         approx: (j['approx'] ?? false) as bool,
+        next: ((j['next'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        updatedAt: j['updated'] as int?,
+        agent: j['agent'] as String?,
       );
 
   bool get isOpen => src != 'ai' && openStates.contains(state);

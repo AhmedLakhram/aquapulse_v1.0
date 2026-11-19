@@ -2,6 +2,32 @@
 
 ## v1.0 — en cours
 
+### 2026-11-19 — Phase 7 (Green Impact, anomalies) et espace agent dans l'application
+**Green Impact** (page publique `/green-impact`, API `/api/green`) : uniquement des mesures réelles.
+- Réseaux : incidents enregistrés, résolus, taux de résolution, durée de réparation (médiane et 90e centile, de la création au passage à « Résolu » dans l'historique), répartition par gouvernorat, évolution par semaine. Prévisions IA et signalements rejetés exclus.
+- **Non calculés, et affichés comme tels** : volume d'eau économisé (aucun débit mesuré) et consommation d'électricité (aucun compteur relié).
+- Sobriété numérique : poids réel de chaque page (fichiers servis, avant et après compression ; bibliothèques CDN listées à part), taille des photos stockées, et mesures du serveur depuis son démarrage : requêtes, temps de réponse médian, octets envoyés, réponses « 304 », requêtes SQL et leur durée, mémoire. Détail des requêtes SQL les plus lentes : administrateur seulement (`/api/admin/green/server`).
+- Optimisations mesurables : **compression gzip** des pages, scripts et réponses JSON (sauf photos et APK, déjà compressés), et `Cache-Control: no-cache` sur le site. Le navigateur revalide au lieu de retélécharger, et ne garde plus un ancien script après une mise à jour (défaut constaté pendant les essais).
+
+**Détection d'anomalies** (`/api/agent/anomalies`, onglet « Anomalies » de l'espace agent du site et de l'application) : quatre règles simples, sans modèle d'apprentissage. Chaque alerte donne ses chiffres :
+- hausse inhabituelle par gouvernorat : 7 jours comparés aux 8 semaines précédentes, loi de Poisson, p < 1 %, et au moins 4 semaines d'historique ;
+- pannes répétées dans une même délégation ;
+- regroupement de signalements à moins de 1 km en 24 h ;
+- taux de rejet élevé.
+
+Le réseau et le périmètre de l'agent sont respectés.
+
+**Application Android 1.0.2 — espace agent** : un agent STEG, un agent SONEDE ou l'administrateur qui se connecte arrive sur son espace :
+- incidents de son réseau et de son périmètre, avec des filtres (à traiter, en cours, résolus, rejetés) et le temps réel ;
+- fiche d'incident avec la position exacte sur la carte ;
+- changement d'état, avec note obligatoire pour un rejet, une résolution ou une réouverture ;
+- création d'une intervention (équipe, fin prévue) ;
+- messages internes ou visibles des citoyens, photos (visibles ou non des citoyens), historique ;
+- onglet Anomalies ;
+- compte avec matricule et périmètre.
+
+Tests : serveur **168/168 (+1 ignoré : PostGIS)** ; application **14/14**, `flutter analyze` sans remarque. Essais réels dans le navigateur (local) : page Green Impact, onglet Anomalies d'un agent SONEDE.
+
 ### 2026-11-19 — Suppression du compte par le citoyen (droit à l'effacement)
 - **Site** (carte → « Mes alertes » → « Mon compte ») et **application Android 1.0.1** (onglet Compte) : « Supprimer mon compte », confirmé par le mot de passe. Textes en français et en arabe.
 - Serveur : `POST /api/me/delete` (citoyens seulement ; agents et administrateur : par l'administrateur). Effacés : nom, e-mail, mot de passe, sessions, liens, notifications, lien avec les signalements, accès bêta. Conservés **sans lien avec la personne** : incidents, photos (EXIF/GPS déjà retirés), messages et historique signés « Citoyen ». Dans le journal d'audit, l'adresse est remplacée par « compte supprimé #id ». Mauvais mot de passe : refus (400), compté dans le blocage après échecs.

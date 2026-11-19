@@ -96,7 +96,7 @@ class HomeScreenState extends State<HomeScreen> {
       MapScreen(incidents: incidents, onOpen: openIncident),
       ListScreen(incidents: incidents, loading: loading, error: error, onRefresh: reload, onOpen: openIncident),
       MineScreen(key: mineKey, onOpen: openIncident, onSeen: refreshUnread),
-      const _AccountTab(),
+      const AccountTab(),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -133,8 +133,8 @@ class HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _AccountTab extends StatelessWidget {
-  const _AccountTab();
+class AccountTab extends StatelessWidget {
+  const AccountTab({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -148,9 +148,10 @@ class _AccountTab extends StatelessWidget {
           title: Text(u.name),
           subtitle: Text(u.email, textDirection: TextDirection.ltr),
         ),
-        if (!u.isCitizen)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr('pro_web_only'), style: const TextStyle(color: Brand.muted)))
-        else
+        if (u.isStaff) ...[
+          ListTile(dense: true, title: Text(tr('role_${u.role}')), subtitle: u.matricule == null ? null : Text('${tr('matricule')} : ${u.matricule}')),
+          ListTile(dense: true, title: Text(tr('perimeter')), subtitle: Text(u.govs.isEmpty ? tr('all_tunisia') : u.govs.join(', '))),
+        ] else
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(tr('account_role_citizen'))),
         const Divider(height: 32),
         ListTile(

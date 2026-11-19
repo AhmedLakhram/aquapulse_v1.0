@@ -218,5 +218,25 @@ class Api {
   Future<Map<String, dynamic>> history(int id) async => Map<String, dynamic>.from(await get('/api/incidents/$id/history'));
   Future<List<dynamic>> comments(int id) async => await get('/api/incidents/$id/comments') as List;
   Future<List<dynamic>> attachments(int id) async => await get('/api/incidents/$id/attachments') as List;
-  Future<void> addComment(int id, String body) => post('/api/incidents/$id/comments', {'body': body});
+  Future<void> addComment(int id, String body, {bool? internal}) =>
+      post('/api/incidents/$id/comments', {'body': body, 'internal': ?internal});
+
+  // ---------- Espace agent (STEG, SONEDE, administrateur) ----------
+  Future<List<Incident>> agentIncidents() async =>
+      ((await get('/api/agent/incidents')) as List).map((e) => Incident.fromJson(e)).toList();
+
+  Future<Incident> transition(int id, String to, String note) async =>
+      Incident.fromJson(Map<String, dynamic>.from(await post('/api/incidents/$id/transition', {'to': to, 'note': note})));
+
+  Future<Map<String, dynamic>> anomalies() async => Map<String, dynamic>.from(await get('/api/agent/anomalies'));
+  Future<List<dynamic>> teams() async => await get('/api/teams') as List;
+  Future<List<dynamic>> interventions(int id) async => await get('/api/incidents/$id/interventions') as List;
+
+  Future<void> createIntervention(int id, int teamId, String description, int? etaAt) =>
+      post('/api/incidents/$id/interventions', {'team_id': teamId, 'description': description, 'eta_at': ?etaAt});
+
+  /// Photo d'un agent : visible des citoyens concernés (preuve de réparation) ou des agents seulement.
+  Future<void> uploadAgentPhoto(int incidentId, Uint8List data, String mime, {required bool forReporters}) =>
+      _send('POST', '/api/incidents/$incidentId/attachments',
+          query: {'visibility': forReporters ? 'reporters' : 'agents'}, bytes: data, contentType: mime);
 }

@@ -24,7 +24,7 @@ Ce dossier `aquapulse_v1.0` est la version en cours de transformation vers « Ec
 ```powershell
 cd backend
 .venv\Scripts\activate          # créer avant : python -m venv .venv ; pip install -r requirements.txt
-python -m pytest                # 154 tests sur SQLite (+1 PostGIS ignoré), tous verts au 2026-11-16
+python -m pytest                # 168 tests sur SQLite (+1 PostGIS ignoré), tous verts au 2026-11-19
 .\scripts\test-postgres.ps1     # 155 tests sur PostgreSQL/PostGIS (Docker démarré)
 uvicorn app.main:app --reload --env-file .env   # http://127.0.0.1:8000  ·  API : /docs
 ```
@@ -36,15 +36,15 @@ Migration d'une base SQLite v0.3 : `python -m app.sqlite_to_postgres --target <U
 Mode production strict : `AQUAPULSE_ENV=production` (refuse de démarrer si secret, CORS ou données de démo sont mal réglés — voir `backend/app/settings.py`).
 
 ## Structure actuelle
-- `backend/app/` : FastAPI + SQLAlchemy 2 (SQLite en local, PostgreSQL sinon). Routeurs `public`, `auth`, `agent` (publication, transitions, historique), `operations` (équipes, interventions, commentaires), `attachments` (photos), `beta` (bêta Android), `admin`.
+- `backend/app/` : FastAPI + SQLAlchemy 2 (SQLite en local, PostgreSQL sinon). Routeurs `public`, `auth` (dont suppression du compte citoyen), `agent` (publication, transitions, historique), `operations` (équipes, interventions, commentaires), `attachments` (photos), `beta` (bêta Android), `admin`, `green` (Green Impact, anomalies).
   - `models.py` : référence du schéma ; `migrations/` (Alembic) le suit : `0001` schéma v0.3 · `0002` authentification · `0003` cycle de vie + `incident_events` · `0004` équipes, interventions, commentaires · `0005` pièces jointes · `0006` limiteur `rate_hits` · `0007` `admin_areas` + colonnes PostGIS · `0008` bêta Android. Toute modification de schéma = nouvelle révision Alembic + `models.py` (un test vérifie qu'ils concordent). **Pas de mode batch Alembic** (sous SQLite il recrée la table et la cascade efface des lignes liées). Colonnes PostGIS calculées (PostgreSQL seulement) : listées dans `models.POSTGRES_ONLY`.
   - `db.py` : connexion ; les requêtes sont encore en SQL (`?`), communes à SQLite et PostgreSQL ; `c.insert()` renvoie l'id (`RETURNING id`). Une transaction `with db.conn()` est annulée si une exception en sort ; `c.after_commit(fn)` pour agir seulement après validation (événements temps réel).
   - `workflow.py` : états d'un incident (`state` = vérité ; `status` = libellé), transitions par rôle, notes obligatoires, historique. **Ne jamais changer `state` sans passer par `workflow.transition`.**
-  - `security.py` (Argon2, JWT 15 min, TOTP), `auth_tokens.py` (renouvellement avec rotation, liens e-mail), `mailer.py` (console / SMTP), `settings.py` (environnements), `geo.py` (gouvernorats, floutage GPS, point dans polygone), `boundaries.py` (limites geoBoundaries, `locate`), `media.py` (photos réencodées en WebP, EXIF/GPS supprimés), `storage.py` (stockage privé local, Supabase en phase 8), `ratelimit.py` (limiteur partagé en base), `realtime.py` (WebSocket authentifié par message, filtré), `sqlite_to_postgres.py` (migration en lecture seule).
+  - `security.py` (Argon2, JWT 15 min, TOTP), `auth_tokens.py` (renouvellement avec rotation, liens e-mail), `mailer.py` (console / SMTP), `settings.py` (environnements), `geo.py` (gouvernorats, floutage GPS, point dans polygone), `boundaries.py` (limites geoBoundaries, `locate`), `media.py` (photos réencodées en WebP, EXIF/GPS supprimés), `storage.py` (stockage privé local, Supabase en phase 8), `ratelimit.py` (limiteur partagé en base), `realtime.py` (WebSocket authentifié par message, filtré), `sqlite_to_postgres.py` (migration en lecture seule), `metrics.py` (mesures réelles du serveur, gzip), `green.py` (Green Impact, rien d'estimé), `anomalies.py` (4 règles explicables).
   - `data/boundaries/` : 24 gouvernorats + 264 délégations (geoBoundaries / OpenStreetMap, **ODbL : attribution obligatoire**, voir `SOURCE.md`) ; régénération par `scripts/build_boundaries.py`.
 - `backend/tests/` : pytest (`conftest.py` crée une base temporaire et des comptes de test ; base PostgreSQL `*_test` si `AQUAPULSE_TEST_DATABASE_URL`).
 - `infra/` : `docker-compose.yml` (PostgreSQL 17 + PostGIS 3.5, port 5433 local).
-- `mobile/` : application Android Flutter (citoyens), identifiant **`com.ecoalert.tn`** ; `flutter test` ; mode d'emploi et signature dans `mobile/README.md`. Clé de signature hors du dépôt (`C:\Users\ahmed\.ecoalert\`), `mobile/android/key.properties` ignoré par Git : **ne jamais les versionner ni les perdre**.
+- `mobile/` : application Android Flutter (citoyens + espace agent STEG/SONEDE/admin depuis la 1.0.2), identifiant **`com.ecoalert.tn`** ; `flutter test` ; mode d'emploi et signature dans `mobile/README.md`. Clé de signature hors du dépôt (`C:\Users\ahmed\.ecoalert\`), `mobile/android/key.properties` ignoré par Git : **ne jamais les versionner ni les perdre**.
 - `frontend/mobile-app.html` : page `/mobile-app` (version, empreinte SHA-256, demande d'accès, téléchargement par lien signé) ; onglet « Bêta Android » dans `admin.html`.
 - `frontend/` : HTML/CSS/JS sans build. `assets/site.js` (en-tête, pied de page, partenaires), `assets/common.js` (session, API), `assets/data.js` (libellés, mode démo hors ligne).
 - Langues : `assets/i18n.js` (moteur FR/AR, RTL, bouton de langue) + `assets/i18n-ar.js` (dictionnaire). **Tout nouveau texte visible doit être ajouté au dictionnaire arabe.** Lien direct : `?lang=ar`.
@@ -58,6 +58,6 @@ Phase 3 (branche `phase3/metier`) : cycle de vie des incidents + historique + co
 ## Ce qui reste (ordre conseillé — détail dans docs/AUDIT_ET_PLAN.md)
 1. Fusionner `phase3/metier` dans `main` (avec l'accord d'Ahmed) ; choisir le fournisseur SMTP de production.
 2. Phase 4 : frontend React + TypeScript + Vite + Tailwind + i18next (reprendre les traductions de `i18n-ar.js`), page `/mobile-app` (empreinte via `/api/beta/latest`), écrans bêta et administration des versions, contours `/api/boundaries` sur la carte avec l'attribution OpenStreetMap.
-3. Phase 5–6 (branche `phase5/mobile`, en cours) : application citoyenne faite, APK signé, page `/mobile-app` ; reste la mise en ligne (comptes Render/Supabase/Brevo), les notifications push (Firebase) et l'espace agent mobile.
-4. Phase 7 : Green Impact (mesures réelles uniquement), détection d'anomalies simple et explicable.
+3. Phase 5–6 (branche `phase5/mobile`) : application citoyenne et espace agent faits, APK signé, en ligne sur Render (e-mails Brevo) ; reste les notifications push (Firebase). Numéro de version d'un APK par processeur = 2000 + numéro de build (arm64).
+4. Phase 7 faite (Green Impact, anomalies) ; reste éventuel : historiser les mesures du serveur (aujourd'hui en mémoire depuis le démarrage), rapports PDF.
 5. Phase 8 : déploiement Cloudflare Pages / Render / Supabase (stockage privé des photos et APK : `AQUAPULSE_STORAGE=supabase` à écrire), GitHub Actions, sauvegardes, chiffrement de la clé TOTP.
