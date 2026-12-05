@@ -1,132 +1,142 @@
-# EcoAlert TN — v1.0 (en développement)
+# EcoAlert TN 🌍⚡💧
 
-> Dossier de travail v1.0, copié depuis `aquapulse_v0.3` (qui reste intact).
-> Suivi des changements : `CHANGELOG.md` · audit et plan : `docs/AUDIT_ET_PLAN.md` · réglages : `backend/.env.example`.
-> Pour continuer avec Claude Code : `docs/PROMPT_CLAUDE_CODE.md` (le contexte est dans `CLAUDE.md`).
-> Nouveau en v1.0 : site bilingue français/arabe (RTL), logo drapeau tunisien, positions des citoyens floutées pour le public (≈ 500 m), mode production strict (`AQUAPULSE_ENV=production`), CORS configurable, images WebP.
+**Real-time tracking of electricity (STEG) and water (SONEDE) outages in Tunisia — for citizens and field agents.**
 
-*Le reste de ce document décrit la base héritée de la v0.3.*
+[![Status](https://img.shields.io/badge/status-live_beta-2ea44f)](https://ecoalert-tn.onrender.com)
+[![Hackathon](https://img.shields.io/badge/🏆_1st_place-Green_IT_Hackathon-F5A300)](#-awards)
+[![Backend](https://img.shields.io/badge/backend-Python_·_FastAPI-3776AB)](#-tech-stack)
+[![Mobile](https://img.shields.io/badge/mobile-Flutter-02569B)](#-tech-stack)
+[![DB](https://img.shields.io/badge/data-PostgreSQL_·_PostGIS-336791)](#-tech-stack)
+[![License](https://img.shields.io/badge/license-Proprietary_(rights_reserved)-lightgrey)](LICENSE)
 
+During a power or water cut, nobody really knows **where** it is, **why**, or **until when**. EcoAlert TN brings citizens and the responsible operators onto a single, bilingual (🇫🇷 / 🇹🇳 FR–AR) platform — a **website** and an **Android app** sharing one API — so an outage is reported once, verified by the operator, and followed live by everyone affected.
 
-Supervision des incidents électriques (STEG) et hydriques (SONEDE) en Tunisie :
-carte publique, comptes citoyens, espace agents (avec matricule), administration.
+> 🔗 **Live demo:** https://ecoalert-tn.onrender.com
+> ⏳ It runs on free hosting, so the **first load may take ~30–60s to wake up** — thanks for your patience.
+
+---
+
+## 📸 Screenshots
+
+| National map (web) | Green Impact (web) |
+|---|---|
+| ![Map](docs/screenshots/02-map.jpg) | ![Green Impact](docs/screenshots/03-green-impact.jpg) |
+
+| Home (web) | Android app — map | Android app — account |
+|---|---|---|
+| ![Home](docs/screenshots/01-home.jpg) | ![App map](docs/screenshots/04-app-map.jpg) | ![App account](docs/screenshots/05-app-account.jpg) |
+
+---
+
+## ✨ Features
+
+**For citizens**
+- Report an outage with **GPS location + photo** (type: power cut, water cut, or leak).
+- **"Me too"** confirms an existing incident instead of creating a duplicate.
+- Follow your reports step by step, with **live notifications**.
+- National map, scheduled interruptions, and a daily risk index.
+- **Privacy by design:** a citizen's exact position is **never public** — it is blurred to ~500 m; only authorized agents see the exact point.
+
+**For STEG / SONEDE agents**
+- Verify, accept or reject reports (a rejection requires a reason).
+- Plan interventions (team, lead, expected end time, report).
+- Reply to affected citizens (internal or public messages) and attach proof photos.
+- **Scoped access:** each agent only sees and edits their own network and governorates.
+- **Anomaly detection** (unusual spikes, repeated faults, clusters, high rejection rate) — explainable, rule-based.
+
+**For the administrator**
+- Validate agent accounts and set their perimeter, manage users, audit log.
+- Manage the private Android beta (testers, versions, signed links).
+
+**EcoAlert AI & Green Impact**
+- A transparent, rule-based **risk index** (weather + live incidents) — explained factor by factor, never presented as a probability or a real event.
+- A **Green Impact** page with **real measurements only** (repaired leaks, resolution time…) — what cannot be measured is shown as such, no greenwashing.
+
+---
+
+## 🧱 Tech stack
+
+| Layer | Tech |
+|---|---|
+| **API / server** | Python, **FastAPI**, SQLAlchemy 2, Alembic migrations |
+| **Database** | **SQLite** (local dev) → **PostgreSQL + PostGIS** (production) |
+| **Website** | Plain **HTML / CSS / JavaScript** (no build step), **Leaflet** maps, bilingual FR/AR with RTL |
+| **Mobile** | **Flutter** (Android), same API as the website |
+| **Realtime** | WebSocket (authenticated per message, filtered by audience) |
+| **Security** | Argon2 password hashing, short-lived JWT + rotating refresh tokens, TOTP 2FA, DB-backed rate limiting, audit log |
+| **Media** | Images re-encoded to **WebP**, EXIF/GPS metadata stripped |
+| **Hosting** | Render (API) · Supabase (PostgreSQL/PostGIS + private storage) · Brevo (SMTP) |
+
+**Quality:** ~168 backend tests (pytest) + 19 app tests (Flutter), run on every change.
+
+---
+
+## 🗺️ Architecture
 
 ```
-aquapulse/
-├── backend/                     API FastAPI + SQLite + WebSocket
-│   ├── app/
-│   │   ├── main.py              assemblage de l'application + pages
-│   │   ├── routers/             public.py · auth.py · agent.py · admin.py
-│   │   ├── deps.py              utilisateur courant, rôles, périmètre, limiteurs
-│   │   ├── schemas.py           validation des requêtes (mots de passe, matricules…)
-│   │   ├── security.py          hachage des mots de passe, jetons signés
-│   │   ├── db.py                schéma SQLite, données de démonstration
-│   │   ├── realtime.py          diffusion WebSocket
-│   │   ├── geo.py               gouvernorats, distances
-│   │   └── manage.py            changer un mot de passe en ligne de commande
-│   ├── tests/                   37 tests pytest
-│   └── requirements.txt
-├── frontend/
-│   ├── index.html               accueil (état des réseaux, services, partenaires envisagés)
-│   ├── carte.html               carte nationale : zones touchées, programmées, thermique, heatmap, risque IA
-│   ├── electricite.html · eau.html   pages réseau (STEG / SONEDE)
-│   ├── ia.html                  EcoAlert AI : météo et indice de risque expliqué
-│   ├── interruptions.html       calendrier des coupures programmées
-│   ├── apropos.html             projet, comptes, FAQ, limites
-│   ├── login.html               connexion / compte citoyen / demande de compte agent
-│   ├── agent.html               espace STEG et SONEDE
-│   ├── admin.html               espace administrateur
-│   └── assets/                  common.js/css (session, API) · site.js/css (design, en-tête) · data.js · ai.js · sector.js
-├── INTEGRATION.md               comment l'ajouter à un projet existant
-└── README.md
+  Website (HTML/JS)  ─┐
+                      ├─►  API (FastAPI)  ─►  PostgreSQL + PostGIS   (Supabase)
+  Android app (Flutter)┘        │          ─►  Private file storage   (Supabase)
+                                └─────────  ─►  Email (Brevo SMTP)
 ```
 
-## Lancer
+The website and the app never talk to the database directly — the **API** holds the business rules, the workflow state machine, and all security checks.
+
+---
+
+## 📂 Project structure
+
+```
+backend/    FastAPI app, SQLAlchemy models, Alembic migrations, tests
+frontend/   Static website (HTML/CSS/JS), bilingual FR/AR
+mobile/     Flutter Android app (citizen + agent + admin)
+infra/      Docker Compose (PostgreSQL 17 + PostGIS 3.5) for local testing
+docs/       Specification, plan, deployment guide
+render.yaml Deployment blueprint
+```
+
+---
+
+## 🚀 Run locally
 
 ```bash
+# Backend
 cd backend
-python -m venv .venv && source .venv/bin/activate        # Windows : .venv\Scripts\activate
+python -m venv .venv && .venv/Scripts/activate   # Windows (or source .venv/bin/activate)
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m pytest                                  # run the tests
+uvicorn app.main:app --reload --env-file .env     # http://127.0.0.1:8000  ·  API docs: /docs
+
+# Mobile (Flutter)
+cd mobile
+flutter pub get && flutter test
+flutter run
 ```
 
-Ouvrir http://127.0.0.1:8000 · documentation de l'API : http://127.0.0.1:8000/docs
+Optional PostgreSQL + PostGIS for local testing: `cd infra && docker compose up -d`.
 
-**Au premier démarrage**, un compte administrateur est créé et son mot de passe s'affiche **une seule fois**
-dans le terminal. Notez-le. Pour le choisir vous-même :
-`AQUAPULSE_ADMIN_EMAIL=... AQUAPULSE_ADMIN_PASSWORD=...` avant de lancer.
-Tests : `cd backend && python -m pytest`
+---
 
-## Comptes
+## 🏆 Awards
 
-| Type | Création | Accès |
-|---|---|---|
-| **Citoyen** | Inscription libre (page « Compte citoyen »), actif tout de suite | Signaler un incident, suivre ses signalements, recevoir des notifications |
-| **Agent STEG / SONEDE** | Demande avec **matricule professionnel obligatoire** → compte **en attente** → **validé par l'administrateur** | Espace agent : uniquement son réseau (STEG = électricité, SONEDE = eau) et son périmètre géographique |
-| **Administrateur** | Créé au démarrage, jamais par inscription | Validation/refus des agents, suspension, périmètres, journal d'audit, statistiques |
+**🥇 1st place — Green IT Hackathon, Université de Gabès (Médenine), November 2026.**
 
-- **Chaque compte a son propre mot de passe**, haché individuellement (PBKDF2 + sel). Il n'existe plus de mot de passe partagé.
-- La connexion se fait par **e-mail + mot de passe** pour tous les types de compte ; le rôle vient de la base, pas du client.
-- Le rôle et le statut sont relus **à chaque requête** : une suspension coupe l'accès immédiatement.
-- Changer un mot de passe (admin, ou compte oublié) : `python -m app.manage set-password adresse@email.tn`
+---
 
-## Variables d'environnement
+## 📜 License & credits
 
-| Variable | Rôle |
-|---|---|
-| `AQUAPULSE_SECRET` | Clé de signature des sessions. **À fixer en production** (sinon tout le monde est déconnecté à chaque redémarrage). |
-| `AQUAPULSE_DB` | Chemin de la base SQLite (par défaut `backend/aquapulse.db`). |
-| `AQUAPULSE_ADMIN_EMAIL`, `AQUAPULSE_ADMIN_PASSWORD` | Compte administrateur initial. |
-| `AQUAPULSE_SEED=0` | Ne pas insérer les 18 incidents de démonstration. |
-| `AQUAPULSE_DEMO_USERS=1` | Crée 3 comptes d'essai (citoyen, agent STEG, agent SONEDE), mots de passe aléatoires distincts affichés une fois. |
-| `AQUAPULSE_MATRICULE_STEG`, `AQUAPULSE_MATRICULE_SONEDE` | Expression régulière du format de matricule (par défaut : 4 à 20 caractères A-Z, 0-9, `-`, `/`). |
+This project is **source-available but not open source**: all rights reserved — see [LICENSE](LICENSE). You may read the code; using, deploying or reusing it requires written permission.
 
-## API (résumé)
+Third-party data & tools keep their own licenses:
+- Administrative boundaries (24 governorates, 264 delegations): **geoBoundaries**, derived from **OpenStreetMap** — © OpenStreetMap contributors, **ODbL**.
+- Weather: **Open-Meteo**. Map tiles: **OpenStreetMap**.
+- STEG, SONEDE and other organizations are shown as **potential partners only** — no official partnership exists to date.
 
-| Route | Accès |
-|---|---|
-| `GET /api/incidents`, `/api/scheduled`, `/api/governorates` | public |
-| `POST /api/auth/register` · `/api/auth/register-agent` · `/api/auth/login` | public (limité) |
-| `GET /api/me`, `/api/me/reports`, `/api/me/notifications` · `POST /api/me/notifications/read` | compte connecté |
-| `POST /api/reports` | **citoyen connecté**, 10/heure |
-| `GET /api/agent/incidents` · `POST /api/incidents` · `PATCH /api/incidents/{id}` · `POST /api/scheduled` | agent (périmètre appliqué) |
-| `GET /api/admin/users`, `/stats`, `/audit` · `POST /api/admin/users/{id}/approve\|reject\|suspend\|reactivate` · `PUT /api/admin/users/{id}/govs` | administrateur |
-| `WS /ws` | événements `incident_created`, `incident_updated`, `scheduled_created` |
+---
 
-Les clients mobiles (Flutter) utilisent les mêmes routes : `POST /api/auth/login` renvoie un `token`
-à envoyer ensuite dans l'en-tête `Authorization: Bearer <token>`.
+## 👤 Author
 
-## Règles métier appliquées
+**Ahmed Lakhram** — Research MSc student in Embedded Systems & Telecommunications.
+📧 ahmedlakhram@gmail.com · 💼 [linkedin.com/in/ahmedlakhram](https://www.linkedin.com/in/ahmedlakhram/)
 
-- Quatre natures d'information distinctes : `official`, `confirmed`, `citizen`, `ai`.
-- Un signalement citoyen reste « non confirmé » tant qu'un agent ne l'a pas confirmé ; l'agent le confirme ou le publie en annonce officielle, puis **les citoyens qui l'ont signalé sont notifiés**.
-- Regroupement : signalements du même type à moins de 300 m et 6 h = un seul incident ; le niveau dépend du nombre de **comptes distincts** (≥ 5 modéré, ≥ 15 élevé).
-- Une prévision IA ne peut jamais être convertie en incident réel par l'API.
-
-## Ce qui est vérifié, et ce qui ne l'est pas
-
-Vérifié : 37 tests automatiques, plus un parcours complet dans un vrai navigateur
-(inscription citoyen → signalement → demande agent → validation admin → confirmation par l'agent → notification
-reçue en temps réel → suspension → journal d'audit), 28 contrôles sans erreur JavaScript.
-
-**Limites à connaître**
-- Le matricule est contrôlé **sur son format**, pas contre une liste officielle STEG/SONEDE : c'est l'administrateur qui doit le vérifier avant de valider. Si vous obtenez un fichier ou une API de matricules, il suffit de l'ajouter à `register_agent`.
-- Pas de vérification de l'adresse e-mail à l'inscription, ni de « mot de passe oublié » par e-mail (uniquement `manage.py`).
-- La session est conservée dans le navigateur (`localStorage`), valable 8 h ; pas de cookie HttpOnly.
-- Pas de HTTPS intégré : à placer derrière un reverse proxy (nginx, Caddy) en production.
-- Les prévisions IA et les 18 incidents sont des **données de démonstration** ; pas de modèle réel.
-- Pas encore : envoi de photos, notifications push Android (FCM), application Flutter, dashboard IA.
-
-
-## Nouveautés v0.3
-
-- **Site multi-pages** : Accueil, Carte nationale, Électricité & STEG, Eau & SONEDE, EcoAlert AI, Interruptions, À propos.
-  En-tête et pied de page communs, transitions entre pages, préchargement au survol, cache de 45 s des données.
-- **Carte** : panneau « Couches » (choix mémorisé) — zones touchées (cercle proportionnel aux utilisateurs concernés,
-  400 m à 5 km, pointillés si non confirmé), zones d'interruptions programmées, carte thermique de température,
-  heatmap de densité, zones à risque IA. Lien direct : `/carte?net=water`, `/carte?gov=Sfax`, `/carte?layer=temp,risk`.
-- **Météo** : Open-Meteo, appelée par le navigateur (internet requis), mise en cache 30 min. Si le service ne répond pas,
-  une météo simulée est affichée et signalée comme telle.
-- **EcoAlert AI** : indice de risque 0–100 par gouvernorat et par réseau, règles pondérées publiques (page /ia).
-  Ce n'est pas un modèle entraîné ni une probabilité.
-- **Partenaires envisagés** (défilement horizontal) : noms seulement, sans logo, aucun partenariat officiel.
+For licensing or partnership inquiries, please get in touch.

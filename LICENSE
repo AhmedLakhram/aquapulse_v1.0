@@ -1,0 +1,29 @@
+EcoAlert TN — Proprietary License (All Rights Reserved)
+Copyright (c) 2026 Ahmed Lakhram. All rights reserved.
+
+This source code is made publicly available for TRANSPARENCY, EVALUATION and
+EDUCATIONAL REFERENCE only (for example, portfolio and recruitment review).
+Publishing it here does NOT grant an open-source license.
+
+You MAY:
+  - view and read the source code;
+  - fork the repository on GitHub for the sole purpose of personal study.
+
+You MAY NOT, without the prior written permission of the author:
+  - use, run, host or deploy this software (or any substantial part of it),
+    whether for personal, academic, governmental or commercial purposes;
+  - copy, modify, merge, publish, redistribute, sublicense or sell it;
+  - remove or alter this notice.
+
+Third-party data and components retain their own licenses and must be
+attributed accordingly (see the "License & credits" section of the README —
+notably geoBoundaries / OpenStreetMap data under the ODbL, Open-Meteo, and the
+open-source libraries used by this project).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+USE OF THE SOFTWARE.
+
+For licensing or partnership inquiries: ahmedlakhram@gmail.com
